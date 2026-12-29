@@ -1,113 +1,217 @@
-# Dropstitch
+<div align="center">
+
+# ✂️ Dropstitch
 
 **Fix stuttering AI video and compare renders in one wipe — 100% locally in your browser.**
 
-[![Live App](https://img.shields.io/badge/Live_App-dropstitch--app.edgeone.dev-111214?style=flat-square)](https://dropstitch-app.edgeone.dev)
-[![CI](https://github.com/abegtin/dropstitch/actions/workflows/ci.yml/badge.svg)](https://github.com/abegtin/dropstitch/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-555961?style=flat-square)](LICENSE)
+[![Try Live App](https://img.shields.io/badge/Try_Live_App-dropstitch--app.edgeone.dev-111214?style=for-the-badge)](https://dropstitch-app.edgeone.dev)
+[![CI](https://img.shields.io/github/actions/workflow/status/abegtin/dropstitch/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/abegtin/dropstitch/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-555961?style=for-the-badge)](LICENSE)
 
-![Dropstitch Preview](public/og.jpg)
+<p>
+  <strong>Free to use</strong> · <strong>No sign-up</strong> · <strong>WebGPU / WASM on your machine</strong> · <strong>Files never leave your device</strong>
+</p>
 
-Dropstitch automatically detects **frozen holds**, **skipped/dropped frames**, and **rhythmic AI micro-stutters** (mod-4 / mod-5 cadence pulsation common in generative video models), then rebuilds **only the broken frames** on your own GPU via WebGPU / WASM — leaving every clean frame untouched. No sign-up, no uploads, no backend.
+<p>
+  <a href="#what-it-fixes">What it fixes</a> ·
+  <a href="#workspace-tour">Workspace tour</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#models">Models</a> ·
+  <a href="#project-map">Project map</a> ·
+  <a href="#self-hosting">Self-hosting</a>
+</p>
 
-**Try it live:** [https://dropstitch-app.edgeone.dev](https://dropstitch-app.edgeone.dev)
+<br />
+
+<img src="docs/demo-wipe.gif" alt="Dropstitch live Before vs After stutter repair wipe" width="760" />
+
+<sub>Left: broken AI video stutter &nbsp;·&nbsp; Right: only the damaged frames rebuilt locally via WebGPU RIFE / AMT-S. Clean frames pass through 1:1 untouched.</sub>
+
+</div>
 
 ---
 
-## Features
+## What it fixes
 
-### Turnkey Auto Mode & Surgical Studio Mode
-- **Auto Mode (1-click repair):** Drop a clip to get an instant diagnosis, clickable red hitch markers on the scrub bar, three quality presets (`Best quality`, `Fast preview`, `Complex textures`), Before / Wipe / After inspection, and direct MP4 + `0.5×` review wipe exports.
-- **Studio Mode (frame-accurate VFX desk):** Interactive Motion Scope (`MAD` / `Local Z`), synced filmstrip, manual frame marking (`M` / `A` / `⌫`) with 50-step Undo/Redo, hard scene-cut protection, Render Takes (`Take A` vs `Take B`), NLE marker exports (**DaVinci Resolve CSV**, **CMX 3600 EDL**, **Premiere/FCP XML**), and `.dropstitch.json` project save/load.
+AI video generators (Seedance, Wan, Kling, Runway, Veo) and screen captures often ship with subtle temporal breaks. Dropstitch finds them automatically and repairs **only the broken transitions**:
 
-### Standalone A/B Compare Workspace
-- Drop any two local MP4, HEVC, ProRes (`.mov`), or WebM files to compare directly from disk with zero re-encoding.
-- Supports **Vertical/Horizontal Wipe (`W`/`V`)**, **1-Decoder Flip (`F`/`B`)**, **Side-by-Side (`S`)**, **50% Onion Skin (`O`)**, **Auto-Blink**, **Amplified Diff Heatmap (`D`, 2×–16×)**, **RGB/Luma Pixel Loupe (`P`)**, **In–Out Loop (`[`/`]`)**, **1×–4× Zoom**, and **`±30f` frame offset sync**.
+| Problem | What you see | How Dropstitch fixes it |
+| --- | --- | --- |
+| **Frozen holds** | 1–12 stuck duplicate frames mid-shot | Rebuilds missing motion inside the hold while keeping clip duration & audio locked |
+| **Skipped / dropped frames** | Sudden forward jump (1f or multi-frame gap) | Detects single & double skips via 2-level pyramid optical flow and interpolates the gap |
+| **AI micro-stutters** | Rhythmic mod-4 / mod-5 cadence pulsation | Duration-locked cadence smoothing that evens out motion without touching clean frames |
+| **A/B render comparison** | Need to check two exports pixel-by-pixel | Standalone **Compare** desk with Wipe, Flip, Side-by-Side, Diff heatmap, Loupe & `±30f` sync |
 
-### Detection & Repair Engine
-- **2-level coarse-to-fine pyramid optical flow** + hybrid luma MAD for accurate single- and multi-frame drop estimation (including fast camera pans).
-- **Anti-aliased multi-step luma downscaling** to prevent high-frequency texture aliasing during browser Canvas2D decode.
-- **Duration-locked cadence smoothing** for rhythmic AI stutters without breaking clip length or audio sync.
-- **Hard scene-cut guard** (histogram + NCC) so edits are never morphed across cuts.
-- **Post-repair warp gate** + Document Picture-in-Picture background progress monitor.
+> **Hard scene cuts are protected automatically** (histogram + NCC cut guard), so Dropstitch never morphs across editorial cuts.
 
-### Curated Local Models
+---
 
-| Model | Role | Size | Runtime |
+## How it works in 10 seconds
+
+1. **Drop any video** (`MP4`, `HEVC`, `ProRes .mov`, or `WebM`, up to `3600f`) anywhere on the window — or drop **2 files at once** to jump straight into A/B Compare.
+2. **Inspect & fix in 1 click:** Auto mode highlights every detected hitch on the scrubber (click any red marker to jump straight to that frame) and repairs locally on your GPU.
+3. **Export cleanly:** Download the fixed MP4, a `0.5×` client-review Before/After wipe MP4, PNG/JPEG frame sequences, or **DaVinci Resolve CSV / CMX EDL / Premiere XML** markers.
+
+---
+
+## Workspace tour
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Auto Mode — 1-click turnkey repair</strong><br />
+      <sub>Instant diagnosis, clickable red hitch markers, quality presets, and Before / Wipe / After verification.</sub>
+      <br /><br />
+      <img src="docs/auto-mode.jpg" alt="Dropstitch Auto Mode" />
+    </td>
+    <td width="50%" valign="top">
+      <strong>Studio Mode — surgical VFX desk</strong><br />
+      <sub>Motion Scope (MAD / Local Z), synced filmstrip, manual marks with 50-step Undo, Render Takes, and NLE exports.</sub>
+      <br /><br />
+      <img src="docs/studio-mode.jpg" alt="Dropstitch Studio Mode" />
+    </td>
+  </tr>
+</table>
+
+<details>
+  <summary><strong>Preview Silver Light theme &amp; Landing screen</strong></summary>
+  <br />
+  <img src="docs/hero-light.jpg" alt="Dropstitch Silver Light theme" />
+</details>
+
+---
+
+## Models
+
+All models run 100% locally via `onnxruntime-web` (WebGPU with automatic multi-threaded WASM fallback) and cache inside the browser Cache API after first load:
+
+| Model | Best for | Size | Runtime |
 | --- | --- | ---: | --- |
-| **RIFE 4.26** | Default all-rounder — sharpest on textures, vehicles, architecture | 22.9 MB | WebGPU / WASM |
-| **RIFE 4.25** | Slightly softer natural transitions for faces & gradients | 22.7 MB | WebGPU / WASM |
+| **RIFE 4.26** *(default)* | Sharpest all-rounder — vehicles, architecture, foliage, fine detail | 22.9 MB | WebGPU / WASM |
+| **RIFE 4.25** | Slightly softer transitions on faces, skin & gradients | 22.7 MB | WebGPU / WASM |
 | **AMT-S** | Large human motion, hands, grass & complex occlusions | 12.3 MB | WebGPU / WASM |
 | **RIFE 4.22 Lite** | Fast preview for long clips or CPU-only laptops | 19.6 MB | WebGPU / WASM |
-| **DIS Optical Flow** | Instant fallback with zero model download | 0 MB | JS / Worker |
+| **DIS Optical Flow** | Instant zero-download fallback | 0 MB | JS / Worker |
 
 ---
 
-## Quick Start
+## Quick start
 
 Requires **Node.js 20+**.
 
 ```bash
 git clone https://github.com/abegtin/dropstitch.git
 cd dropstitch
-npm install              # also syncs onnxruntime-web WASM assets into public/ort/
+npm install              # installs deps & syncs onnxruntime-web WASM into public/ort/
 npm run fetch:models     # downloads the 4 ONNX models (~75 MB) into public/models/
 npm run dev              # starts dev server with COOP/COEP headers at http://127.0.0.1:8790
 ```
 
-> **Note:** Large `.onnx` weights and generated `public/ort/` WASM runtimes are intentionally gitignored so the repository stays fast to clone. `npm install` restores `public/ort/` automatically, and `npm run fetch:models` downloads the 4 ONNX weights (override source with `MODELS_BASE_URL=...`).
-
----
-
-## Scripts & Testing
+### Scripts
 
 ```bash
-npm run typecheck        # TypeScript strict check (tsc --noEmit)
-npm test                 # Run unit & studio feature test suite (Vitest)
-npm run build            # Standard static production build -> dist/
-npm run build:edge       # Edge-optimized build (keeps every file < 25 MB, CDN WASM)
+npm run typecheck        # TypeScript strict check
+npm test                 # Run unit & studio test suite (Vitest, 48 tests)
+npm run build            # Static production build -> dist/
+npm run build:edge       # Edge-optimized build (<25 MB/file limit, CDN WASM)
 npm run preview          # Serve dist/ locally with COOP/COEP headers on :8790
-npm run verify:suite     # Optional ffmpeg golden stress-test verifier (expects ../test-clips/)
 ```
 
 ---
 
-## Self-Hosting & Deployment
+## Project map
 
-Dropstitch is a **100% static client-side app**. Multi-threaded WebAssembly (`SharedArrayBuffer`) requires two response headers on your host:
+<details open>
+  <summary><strong>Where everything lives in <code>src/</code></strong></summary>
+
+```text
+dropstitch/
+├── DESIGN.md                        # Visual system tokens, Silver Light / Obsidian Dark rules & invariants
+├── src/
+│   ├── components/dropstitch/
+│   │   ├── DropstitchApp.tsx        # Top-level shell, Repair/Compare & Auto/Studio state
+│   │   ├── IdleView.tsx             # Fit-to-window landing stage
+│   │   ├── HeroWipeDemo.tsx         # Zero-asset interactive 24fps A/B stutter demo canvas
+│   │   ├── AutoRepairPanel.tsx      # 1-click Auto diagnosis & export rail
+│   │   ├── SidebarPanels.tsx        # Studio Scan / Repair / Export inspector rail
+│   │   ├── StageMonitor.tsx         # Aspect-locked video stage, Wipe/Side/Onion/Diff/Loupe & scrubber
+│   │   ├── CompareWorkspace.tsx     # Standalone 2-file A/B comparison workspace
+│   │   ├── ScoreGraph.tsx           # Interactive Motion Scope (MAD / Local Z)
+│   │   └── Filmstrip.tsx            # Frame-accurate scrollable thumbnail strip
+│   └── lib/dropstitch/
+│       ├── extract.ts               # Hardware decode + anti-aliased multi-step luma pyramid
+│       ├── luma.ts                  # 2-level coarse-to-fine pyramid block flow & MAD scoring
+│       ├── detect.ts                # Freeze, single/multi-drop & hard scene-cut detection
+│       ├── cadence.ts               # Duration-locked mod-4/5 stutter cell solver
+│       ├── rife.ts / engine.ts      # WebGPU/WASM ONNX session manager & DIS fallback
+│       ├── qa.ts                    # Clip auto-triage, diff heatmap & post-repair warp gate
+│       ├── export-mp4.ts            # 1-pass WebCodecs/mediabunny H.264 MP4 + audio muxer
+│       └── nle-export.ts            # DaVinci Resolve CSV, CMX 3600 EDL & Premiere/FCP XML
+└── scripts/
+    ├── sync-ort.mjs                 # Copies ORT WASM runtime on `npm install`
+    ├── fetch-models.mjs             # Downloads the 4 curated ONNX models locally
+    └── build-edge.mjs               # Verifies <25 MB single-file edge deploy bundle
+```
+
+</details>
+
+<details>
+  <summary><strong>Keyboard shortcuts</strong></summary>
+
+| Keys | Action |
+| --- | --- |
+| `Space` | Play / Stop full clip (or active In–Out range) |
+| `J` / `K` / `L` | Loop around mark (`±8f`) / Stop / Play (`L` again for `2×`) |
+| `,` / `.` | Step back / forward 1 frame (`Shift` for 5 frames) |
+| `[` / `]` / `X` | Set In / Set Out / Clear range |
+| `W` / `V` / `S` / `O` / `D` / `B` | Split Wipe / V↔H Wipe / Side-by-Side / Onion / Diff / Flip A↔B |
+| `P` / `⇧F` / `H` | RGB-Luma Pixel Loupe / Fullscreen / Focus mode |
+| `M` / `A` / `⌫` | Toggle mark / Add mark / Remove selected mark |
+| `⌘K` / `?` | Command Palette / Reference & Shortcuts |
+
+</details>
+
+---
+
+## Self-hosting
+
+<details>
+  <summary><strong>COOP/COEP headers &amp; external model CDN</strong></summary>
+
+Dropstitch is a **100% static site**. Multi-threaded WebAssembly (`SharedArrayBuffer`) requires two HTTP headers on your static host:
 
 ```http
 Cross-Origin-Opener-Policy: same-origin
 Cross-Origin-Embedder-Policy: credentialless
 ```
 
-Pre-configured header manifests are already included for:
+Ready-to-use manifests are already included:
 - **Tencent EdgeOne Pages:** [`edgeone.json`](edgeone.json) (`npm run deploy:edgeone`)
 - **Cloudflare Pages / Netlify:** [`public/_headers`](public/_headers)
 - **Vercel:** [`vercel.json`](vercel.json)
 
-To serve the ONNX weights from an external bucket/CDN (Cloudflare R2, S3, Hugging Face, etc.) instead of bundling them into `dist/models/`:
+To host the 4 ONNX files on external storage (R2, S3, Hugging Face) instead of `dist/models/`:
 
 ```bash
 VITE_MODELS_BASE_URL="https://your-cdn.example.com/models" npm run build
 ```
 
----
+See [`.env.example`](.env.example) for all optional build-time environment variables.
 
-## Architecture & Design System
-
-- **Stack:** React 19, TypeScript, Tailwind CSS v4, Vite 8, `onnxruntime-web`, `mediabunny` + `@mediabunny/prores`, Lucide icons, self-hosted `Public Sans`.
-- **Design System:** See [`DESIGN.md`](DESIGN.md) for tokens, dual-theme Silver Light / Obsidian Dark rules, contrast floors, and component invariants.
-- **Core Modules:** `src/lib/dropstitch/` contains frame extraction (`extract.ts`), pyramid flow & luma scoring (`luma.ts`), freeze/drop detection (`detect.ts`), cadence cells (`cadence.ts`), neural/DIS inference (`rife.ts`, `engine.ts`), QA diagnostics (`qa.ts`), NLE exporters (`nle-export.ts`), and MP4/ZIP encoding.
+</details>
 
 ---
 
-## Privacy & Licenses
+## Privacy & License
 
-- **100% local execution:** Video frames never leave the user's browser; models are cached locally in the browser Cache API.
-- **Source code:** Released under the [MIT License](LICENSE).
-- **Third-party model weights:** Downloaded ONNX weights (`RIFE`, `AMT-S`) and runtime libraries (`onnxruntime-web`, `mediabunny`) remain subject to their respective upstream licenses.
+- **Zero server processing:** Videos are decoded, repaired, and encoded entirely inside your browser.
+- **Code:** [MIT License](LICENSE).
+- **Third-party weights & runtimes:** Downloaded ONNX models (`RIFE`, `AMT-S`) and libraries (`onnxruntime-web`, `mediabunny`) remain under their respective upstream licenses.
 
 ---
 
-Created by **Andrey Begtin** — [X (@begtinOji)](https://x.com/begtinOji) · [Telegram](https://t.me/begtinoji)
+<div align="center">
+  Built by <strong>Andrey Begtin</strong> —
+  <a href="https://x.com/begtinOji">X (@begtinOji)</a> ·
+  <a href="https://t.me/begtinoji">Telegram</a>
+</div>
