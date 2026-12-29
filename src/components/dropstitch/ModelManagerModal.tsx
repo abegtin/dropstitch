@@ -114,10 +114,10 @@ export function ModelManagerModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="model-manager-title"
-        className="w-full max-w-lg overflow-hidden rounded-[var(--radius-xl)] border border-border-strong bg-surface shadow-[var(--ds-modal-shadow)] focus:outline-none"
+        className="flex max-h-[86dvh] w-full max-w-lg flex-col overflow-hidden rounded-[var(--radius-xl)] border border-border-strong bg-surface shadow-[var(--ds-modal-shadow)] focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div>
             <h2
               id="model-manager-title"
@@ -134,7 +134,7 @@ export function ModelManagerModal({
           </Button>
         </div>
 
-        <div className="space-y-4 p-5">
+        <div className="flex-1 space-y-4 overflow-y-auto p-5">
           <div className="space-y-2 rounded-[var(--radius-md)] border border-border bg-bg p-3.5 text-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 font-medium text-fg">

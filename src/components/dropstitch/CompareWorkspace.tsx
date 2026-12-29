@@ -20,6 +20,7 @@ import {
   Layers,
   LayoutGrid,
   Maximize,
+  Minimize,
   Pipette,
   Play,
   Scissors,
@@ -148,6 +149,24 @@ export function CompareWorkspace({
   const [loupeOn, setLoupeOn] = useState(false);
   const [loupe, setLoupe] = useState<CompareLoupe | null>(null);
   const [curTime, setCurTime] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const onFs = () => {
+      const fsEl =
+        document.fullscreenElement ??
+        (document as Document & { webkitFullscreenElement?: Element | null })
+          .webkitFullscreenElement ??
+        null;
+      setIsFullscreen(fsEl === wrapRef.current);
+    };
+    document.addEventListener("fullscreenchange", onFs);
+    document.addEventListener("webkitfullscreenchange", onFs);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFs);
+      document.removeEventListener("webkitfullscreenchange", onFs);
+    };
+  }, []);
 
   const dragRef = useRef<
     | { kind: "wipe" }
@@ -516,8 +535,16 @@ export function CompareWorkspace({
   // Hotkeys inside Compare workspace
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      const tag = el?.tagName;
+      if (
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        (tag === "INPUT" && (el as HTMLInputElement).type !== "range")
+      ) {
+        return;
+      }
       if (!clipA && !clipB) return;
 
       const k = e.key.toLowerCase();
@@ -703,9 +730,15 @@ export function CompareWorkspace({
   const effectiveSingleSide = activeMode === "blink" ? blinkSide : flipSide;
 
   return (
-    <div ref={wrapRef} className="flex flex-1 flex-col gap-3.5 bg-bg">
-      {/* Slot Cards: show once at least one clip is loaded so empty state stays single and calm */}
-      {clipA || clipB ? (
+    <div
+      ref={wrapRef}
+      className={cn(
+        "ds-fs-wrap flex flex-1 flex-col gap-3.5 bg-bg",
+        isFullscreen && "h-screen w-screen p-4 sm:p-5",
+      )}
+    >
+      {/* Slot Cards: show once at least one clip is loaded, hide in fullscreen so video fills viewport */}
+      {(clipA || clipB) && !isFullscreen ? (
       <div className="grid gap-3 md:grid-cols-[1fr_auto_1fr] md:items-stretch">
         {(
           [
@@ -879,7 +912,12 @@ export function CompareWorkspace({
           </p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-[var(--radius-xl)] border border-border bg-surface p-3.5 sm:p-4">
+        <div
+          className={cn(
+            "overflow-hidden rounded-[var(--radius-xl)] border border-border bg-surface p-3.5 sm:p-4",
+            isFullscreen && "flex flex-1 min-h-0 flex-col",
+          )}
+        >
           {/* Top toolbar */}
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1057,10 +1095,11 @@ export function CompareWorkspace({
                 <button
                   type="button"
                   onClick={toggleFullscreen}
-                  title="Fullscreen (Shift+F)"
+                  title={isFullscreen ? "Exit fullscreen (Esc / Shift+F)" : "Fullscreen (Shift+F)"}
+                  aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
                   className="rounded-[5px] p-1 text-muted hover:text-fg"
                 >
-                  <Maximize className="size-3.5" />
+                  {isFullscreen ? <Minimize className="size-3.5" /> : <Maximize className="size-3.5" />}
                 </button>
               </div>
             </div>
@@ -1075,7 +1114,8 @@ export function CompareWorkspace({
             onPointerLeave={() => setLoupe(null)}
             onDoubleClick={() => setZoomLevel(zoom === 1 ? 2 : 1)}
             className={cn(
-              "relative w-full select-none overflow-hidden rounded-[var(--radius-sm)] border border-border bg-bg",
+              "relative w-full select-none overflow-hidden rounded-[var(--radius-sm)] border border-border bg-[#0a0b0d]",
+              isFullscreen && "flex-1 min-h-0",
               activeMode === "sbs" && "grid grid-cols-2 gap-1.5 border-0 bg-transparent",
               loupeOn
                 ? "cursor-crosshair"
@@ -1088,12 +1128,14 @@ export function CompareWorkspace({
                     : "cursor-default",
             )}
             style={
-              activeMode === "sbs"
-                ? { height: "min(56vh, 560px)" }
-                : {
-                    aspectRatio: `${aspectW} / ${aspectH}`,
-                    maxHeight: "min(58vh, 580px)",
-                  }
+              isFullscreen
+                ? undefined
+                : activeMode === "sbs"
+                  ? { height: "min(56vh, 560px)" }
+                  : {
+                      aspectRatio: `${aspectW} / ${aspectH}`,
+                      maxHeight: "min(58vh, 580px)",
+                    }
             }
           >
             {/* Slot A Video */}

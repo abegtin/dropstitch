@@ -3142,17 +3142,31 @@ export function DropstitchApp() {
       }
       if (paletteOpen || gotoOpen || telemetryOpen || modelsOpen || helpOpen) return;
       if (workspace !== "repair") return;
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      const el = e.target as HTMLElement | null;
+      const tag = el?.tagName;
+      if (
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        (tag === "INPUT" && (el as HTMLInputElement).type !== "range")
+      ) {
+        return;
+      }
       if (phase !== "ready" || !meta) return;
 
       if (k === "z" && (e.metaKey || e.ctrlKey) && e.shiftKey) {
         e.preventDefault();
         redoNext();
-      } else if (k === "z" && (e.metaKey || e.ctrlKey)) {
+        return;
+      }
+      if (k === "z" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         undoLast();
-      } else if (k === "b") {
+        return;
+      }
+      // Never hijack OS/browser shortcuts (⌘W, ⌘L, ⌘F, ⌘S, ⌘P, ⌘C, ⌘H, ⌘M, etc.)
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (k === "b") {
         e.preventDefault();
         setStageView("single");
         setSingleSide((s) => (s === "b" ? "a" : "b"));
@@ -4010,6 +4024,8 @@ export function DropstitchApp() {
               <div className="overflow-hidden rounded-[var(--radius-xl)] border border-border bg-surface p-3.5 shadow-[var(--ds-card-shadow)] sm:p-4">
                   <StageMonitor
                     ref={stageRef}
+                    focusMode={focusMode}
+                    markerFrames={markers.map((m) => m.afterIndex)}
                     repairedFrames={repairedFramesSorted}
                     onSeekFrame={(f) => {
                       stopPlay();
@@ -4462,6 +4478,7 @@ export function DropstitchApp() {
                   onExportNle={exportNleMarkers}
                   onCopyQaMarkdown={copyQaMarkdown}
                   onDownloadReport={downloadReport}
+                  onDownloadLog={downloadLog}
                   onSaveProject={saveProjectFile}
                   onLoadProject={loadProjectFile}
                   onCompareExported={loadRepairExportToCompare}
@@ -4499,6 +4516,14 @@ export function DropstitchApp() {
               Zoom {peekZoom}× (Z)
             </button>
             <span className="text-white/50">← → switch · B flip · Esc close</span>
+            <button
+              type="button"
+              onClick={() => setPeek(null)}
+              aria-label="Close lightbox"
+              className="inline-flex size-7 items-center justify-center rounded-[6px] border border-white/20 text-white/80 hover:bg-white/10 hover:text-white"
+            >
+              <X className="size-3.5" />
+            </button>
           </div>
           <div
             className="max-h-[86vh] max-w-[92vw] overflow-auto rounded-md bg-black shadow-2xl"

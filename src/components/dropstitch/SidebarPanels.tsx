@@ -186,6 +186,7 @@ export interface SidebarProps {
   onExportNle: (fmt: "resolve-csv" | "edl" | "xml") => void;
   onCopyQaMarkdown: () => void;
   onDownloadReport: () => void;
+  onDownloadLog: () => void;
   onSaveProject: () => void;
   onLoadProject: (file: File) => void;
   onCompareExported: () => void;
@@ -1158,6 +1159,14 @@ export function SidebarPanels(p: SidebarProps) {
                     }}
                   />
                 </label>
+                <button
+                  type="button"
+                  onClick={p.onDownloadLog}
+                  title="Download full local session debug log (.txt)"
+                  className="col-span-2 inline-flex h-7 items-center justify-center gap-1 rounded-[var(--radius-sm)] border border-border bg-bg px-2 text-[11px] font-medium text-muted transition-colors hover:border-border-strong hover:text-fg"
+                >
+                  <FileJson className="size-3" /> Download Session Log
+                </button>
               </div>
             </div>
 

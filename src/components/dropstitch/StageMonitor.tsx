@@ -8,6 +8,7 @@ import {
 } from "react";
 import {
   ArrowLeftRight,
+  ArrowUpDown,
   BookmarkPlus,
   Camera,
   ChevronLeft,
@@ -21,6 +22,7 @@ import {
   Layers,
   LayoutGrid,
   Maximize,
+  Minimize,
   Pipette,
   Play,
   Sparkles,
@@ -247,6 +249,7 @@ export const StageMonitor = forwardRef<
     onStep: (delta: number) => void;
     onSnapshotSaved?: (name: string) => void;
     simpleMode?: boolean;
+    focusMode?: boolean;
     markerFrames?: number[];
     repairedFrames?: number[];
     onSeekFrame?: (frame: number) => void;
@@ -266,6 +269,7 @@ export const StageMonitor = forwardRef<
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [loupeOn, setLoupeOn] = useState(false);
   const [loupe, setLoupe] = useState<LoupeSample | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const dragRef = useRef<
     | { kind: "wipe" }
@@ -471,7 +475,25 @@ export const StageMonitor = forwardRef<
 
   useEffect(() => {
     renderNow();
-  }, [props.viewMode, props.singleSide, props.guides, wipePos, wipeOrient, diffGain, blinkPhase, zoom, pan]);
+  }, [props.viewMode, props.singleSide, props.guides, wipePos, wipeOrient, diffGain, blinkPhase, zoom, pan, isFullscreen]);
+
+  useEffect(() => {
+    const onFs = () => {
+      const fsEl =
+        document.fullscreenElement ??
+        (document as Document & { webkitFullscreenElement?: Element | null })
+          .webkitFullscreenElement ??
+        null;
+      setIsFullscreen(fsEl === wrapRef.current);
+      window.requestAnimationFrame(() => renderNow());
+    };
+    document.addEventListener("fullscreenchange", onFs);
+    document.addEventListener("webkitfullscreenchange", onFs);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFs);
+      document.removeEventListener("webkitfullscreenchange", onFs);
+    };
+  }, []);
 
   useEffect(() => {
     const el = stageBoxRef.current;
@@ -600,7 +622,14 @@ export const StageMonitor = forwardRef<
   return (
     <div
       ref={wrapRef}
-      className={cn(simple ? "flex h-full min-h-0 flex-col" : "bg-surface")}
+      className={cn(
+        "ds-fs-wrap",
+        isFullscreen
+          ? "flex h-screen w-screen flex-col bg-bg p-4 sm:p-5"
+          : simple
+            ? "flex h-full min-h-0 flex-col"
+            : "bg-surface",
+      )}
     >
       {/* Top telemetry & View-Mode bar */}
       <div className="mb-2.5 flex shrink-0 flex-wrap items-center justify-between gap-2">
@@ -677,10 +706,11 @@ export const StageMonitor = forwardRef<
             <button
               type="button"
               onClick={toggleFullscreen}
-              title="Fullscreen (Shift+F)"
+              title={isFullscreen ? "Exit fullscreen (Esc / Shift+F)" : "Fullscreen (Shift+F)"}
+              aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
               className="inline-flex size-8 items-center justify-center rounded-[8px] border border-border bg-surface text-muted transition-colors hover:bg-surface-2 hover:text-fg"
             >
-              <Maximize className="size-3.5" />
+              {isFullscreen ? <Minimize className="size-3.5" /> : <Maximize className="size-3.5" />}
             </button>
           </div>
         ) : (
@@ -790,10 +820,11 @@ export const StageMonitor = forwardRef<
             <button
               type="button"
               onClick={toggleFullscreen}
-              title="Fullscreen monitor (Shift+F)"
+              title={isFullscreen ? "Exit fullscreen (Esc / Shift+F)" : "Fullscreen monitor (Shift+F)"}
+              aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
               className="inline-flex size-6 items-center justify-center rounded-[6px] text-muted transition-colors hover:text-fg"
             >
-              <Maximize className="size-3.5" />
+              {isFullscreen ? <Minimize className="size-3.5" /> : <Maximize className="size-3.5" />}
             </button>
           </div>
         </div>
@@ -862,11 +893,17 @@ export const StageMonitor = forwardRef<
         </div>
       ) : null}
 
-      {/* Strictly aspect-preserving, centered video stage (0 side cropping, 0 uneven bars) */}
+      {/* Strictly aspect-preserving, centered video stage (0 side cropping, fills fullscreen cleanly) */}
       <div
         className={cn(
           "ds-stage-host w-full min-h-0",
-          simple ? "min-h-[300px] flex-1" : "h-[min(48vh,470px)]",
+          isFullscreen
+            ? "flex-1"
+            : simple
+              ? "min-h-[300px] flex-1"
+              : props.focusMode
+                ? "h-[min(68vh,740px)]"
+                : "h-[min(48vh,470px)]",
         )}
       >
         <div
@@ -900,20 +937,20 @@ export const StageMonitor = forwardRef<
         {props.viewMode === "wipe" && hasMultipleSources ? (
           wipeOrient === "vertical" ? (
             <div
-              className="pointer-events-none absolute inset-y-0 z-10 w-[2px] bg-white shadow-[0_0_10px_rgba(0,0,0,0.45)]"
+              className="pointer-events-none absolute inset-y-0 z-10 w-[2px] -translate-x-1/2 bg-white shadow-[0_0_10px_rgba(0,0,0,0.45)]"
               style={{ left: `${(wipePos * 100).toFixed(2)}%` }}
             >
-              <div className="absolute left-1/2 top-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-xs font-medium text-[#111214] shadow-[0_2px_10px_rgba(0,0,0,0.3)]">
-                ⇆
+              <div className="absolute left-1/2 top-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-[#111214] shadow-[0_2px_10px_rgba(0,0,0,0.3)]">
+                <ArrowLeftRight className="size-3.5" />
               </div>
             </div>
           ) : (
             <div
-              className="pointer-events-none absolute inset-x-0 z-10 h-[2px] bg-white shadow-[0_0_10px_rgba(0,0,0,0.45)]"
+              className="pointer-events-none absolute inset-x-0 z-10 h-[2px] -translate-y-1/2 bg-white shadow-[0_0_10px_rgba(0,0,0,0.45)]"
               style={{ top: `${(wipePos * 100).toFixed(2)}%` }}
             >
-              <div className="absolute left-1/2 top-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-xs font-medium text-[#111214] shadow-[0_2px_10px_rgba(0,0,0,0.3)]">
-                ⇅
+              <div className="absolute left-1/2 top-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-[#111214] shadow-[0_2px_10px_rgba(0,0,0,0.3)]">
+                <ArrowUpDown className="size-3.5" />
               </div>
             </div>
           )
@@ -1078,8 +1115,8 @@ export const StageMonitor = forwardRef<
         </div>
       </div>
 
-      {/* Simple clean scrubber bar in Auto mode with clickable semantic hitch markers */}
-      {simple && props.meta.frameCount > 1 ? (
+      {/* Clean interactive scrubber bar with clickable hitch ticks (Auto mode & Studio Fullscreen) */}
+      {(simple || isFullscreen) && props.meta.frameCount > 1 ? (
         <div className="mt-3 shrink-0 space-y-1.5">
           <div className="relative flex h-5 items-center">
             <input

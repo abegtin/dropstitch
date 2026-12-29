@@ -44,10 +44,10 @@ export function ClipTelemetryModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="telemetry-title"
-        className="w-full max-w-xl overflow-hidden rounded-[var(--radius-xl)] border border-border-strong bg-surface shadow-[var(--ds-modal-shadow)] focus:outline-none"
+        className="flex max-h-[86dvh] w-full max-w-xl flex-col overflow-hidden rounded-[var(--radius-xl)] border border-border-strong bg-surface shadow-[var(--ds-modal-shadow)] focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0">
             <h2
               id="telemetry-title"
@@ -63,7 +63,7 @@ export function ClipTelemetryModal({
           </Button>
         </div>
 
-        <div className="space-y-4 p-5">
+        <div className="flex-1 space-y-4 overflow-y-auto p-5">
           {/* Technical specs grid */}
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {[

@@ -177,6 +177,25 @@
   place-items: center;
 }
 
+/* Native :fullscreen guarantee across Chrome, Safari, and Firefox (zero race with JS state) */
+.ds-fs-wrap:fullscreen,
+.ds-fs-wrap:-webkit-full-screen {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  padding: 20px;
+  background: var(--color-bg);
+  box-sizing: border-box;
+}
+
+.ds-fs-wrap:fullscreen .ds-stage-host,
+.ds-fs-wrap:-webkit-full-screen .ds-stage-host {
+  flex: 1 1 0%;
+  height: auto !important;
+  min-height: 0 !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
