@@ -346,38 +346,156 @@ export function computeSteadyEta(
   return `~${fmt(loSec)}–${fmt(hiSec)} left`;
 }
 
-/** Build an amplified pixel-difference heatmap between two same-sized frames for visual QA. */
-export function buildDiffHeatmap(a: ImageData, b: ImageData, gain = 4): ImageData {
-  const w = Math.min(a.width, b.width);
-  const h = Math.min(a.height, b.height);
+export interface DiffHeatmapResult {
+  image: ImageData;
+  /** Percentage of sampled pixels with noticeable change (mean RGB delta >= 2). */
+  changedPct: number;
+  /** Peak channel-mean delta across the frame in [0..255]. */
+  maxDelta: number;
+}
+
+let diffResampleA: HTMLCanvasElement | null = null;
+let diffResampleB: HTMLCanvasElement | null = null;
+
+function resampleToSize(
+  img: ImageData,
+  targetW: number,
+  targetH: number,
+  slot: "a" | "b",
+): ImageData {
+  if (img.width === targetW && img.height === targetH) return img;
+  if (typeof document !== "undefined") {
+    let src = slot === "a" ? diffResampleA : diffResampleB;
+    if (!src) {
+      src = document.createElement("canvas");
+      if (slot === "a") diffResampleA = src;
+      else diffResampleB = src;
+    }
+    if (src.width !== img.width || src.height !== img.height) {
+      src.width = img.width;
+      src.height = img.height;
+    }
+    src.getContext("2d")!.putImageData(img, 0, 0);
+    const dst = document.createElement("canvas");
+    dst.width = targetW;
+    dst.height = targetH;
+    const ctx = dst.getContext("2d")!;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(src, 0, 0, targetW, targetH);
+    return ctx.getImageData(0, 0, targetW, targetH);
+  }
+  const out = new ImageData(targetW, targetH);
+  const d = img.data;
+  const o = out.data;
+  for (let y = 0; y < targetH; y++) {
+    const sy = Math.min(img.height - 1, Math.floor((y * img.height) / targetH));
+    for (let x = 0; x < targetW; x++) {
+      const sx = Math.min(img.width - 1, Math.floor((x * img.width) / targetW));
+      const si = (sy * img.width + sx) * 4;
+      const di = (y * targetW + x) * 4;
+      o[di] = d[si]!;
+      o[di + 1] = d[si + 1]!;
+      o[di + 2] = d[si + 2]!;
+      o[di + 3] = 255;
+    }
+  }
+  return out;
+}
+
+/**
+ * Fast, legible amplified pixel-difference heatmap for interactive VFX review.
+ * Handles both matched-size and cross-resolution pairs (e.g. 4K Original vs 480p Fast Preview),
+ * rendering a subtle 22% monochrome structural ghost of Frame A under unchanged areas while
+ * changed pixels glow amber -> crimson -> white-hot.
+ */
+export function buildDiffHeatmapPreview(
+  a: ImageData,
+  b: ImageData,
+  gain = 4,
+  maxWidth = 960,
+): DiffHeatmapResult {
+  const sameSize = a.width === b.width && a.height === b.height;
+  let imgA = a;
+  let imgB = b;
+
+  if (!sameSize) {
+    const targetW = Math.max(
+      1,
+      Math.min(maxWidth > 0 ? maxWidth : Math.min(a.width, b.width), Math.min(a.width, b.width)),
+    );
+    const targetH = Math.max(1, Math.round((targetW * a.height) / Math.max(1, a.width)));
+    imgA = resampleToSize(a, targetW, targetH, "a");
+    imgB = resampleToSize(b, targetW, targetH, "b");
+  }
+
+  const srcW = Math.min(imgA.width, imgB.width);
+  const srcH = Math.min(imgA.height, imgB.height);
+  const step = maxWidth > 0 && srcW > maxWidth ? Math.ceil(srcW / maxWidth) : 1;
+  const w = Math.max(1, Math.floor(srcW / step));
+  const h = Math.max(1, Math.floor(srcH / step));
   const out = new ImageData(w, h);
-  const da = a.data;
-  const db = b.data;
+  const da = imgA.data;
+  const db = imgB.data;
   const dst = out.data;
+
+  let changed = 0;
+  let maxDelta = 0;
+  const total = w * h;
+
   for (let y = 0; y < h; y++) {
+    const sy = y * step;
+    const rowA = sy * imgA.width;
+    const rowB = sy * imgB.width;
+    const rowOut = y * w;
     for (let x = 0; x < w; x++) {
-      const ia = (y * a.width + x) * 4;
-      const ib = (y * b.width + x) * 4;
-      const io = (y * w + x) * 4;
-      const dr = Math.abs(da[ia]! - db[ib]!);
-      const dg = Math.abs(da[ia + 1]! - db[ib + 1]!);
-      const dbv = Math.abs(da[ia + 2]! - db[ib + 2]!);
-      const mag = Math.min(255, Math.round(((dr + dg + dbv) / 3) * gain));
-      if (mag < 128) {
+      const sx = x * step;
+      const ia = (rowA + sx) * 4;
+      const ib = (rowB + sx) * 4;
+      const io = (rowOut + x) * 4;
+
+      const ar = da[ia]!;
+      const ag = da[ia + 1]!;
+      const ab = da[ia + 2]!;
+      const dr = Math.abs(ar - db[ib]!);
+      const dg = Math.abs(ag - db[ib + 1]!);
+      const dbv = Math.abs(ab - db[ib + 2]!);
+      const raw = (dr + dg + dbv) / 3;
+      if (raw >= 2) changed++;
+      if (raw > maxDelta) maxDelta = raw;
+
+      const mag = Math.min(255, Math.round(raw * gain));
+      const base = Math.round((0.299 * ar + 0.587 * ag + 0.114 * ab) * 0.22);
+
+      if (mag <= 4) {
+        dst[io] = base;
+        dst[io + 1] = base;
+        dst[io + 2] = Math.min(255, base + 2);
+      } else if (mag < 128) {
         const t = mag / 128;
-        dst[io] = Math.round(14 + t * 204);
-        dst[io + 1] = Math.round(16 + t * 138);
-        dst[io + 2] = Math.round(22 + t * 38);
+        dst[io] = Math.min(255, Math.round(base * (1 - t) + 235 * t));
+        dst[io + 1] = Math.min(255, Math.round(base * (1 - t) + 158 * t));
+        dst[io + 2] = Math.min(255, Math.round(base * (1 - t) + 38 * t));
       } else {
         const t = (mag - 128) / 127;
-        dst[io] = Math.round(218 + t * 37);
-        dst[io + 1] = Math.round(154 - t * 90);
-        dst[io + 2] = Math.round(60 - t * 20);
+        dst[io] = Math.min(255, Math.round(235 + t * 20));
+        dst[io + 1] = Math.round(158 - t * 102);
+        dst[io + 2] = Math.round(38 + t * 26);
       }
       dst[io + 3] = 255;
     }
   }
-  return out;
+
+  return {
+    image: out,
+    changedPct: total ? (changed / total) * 100 : 0,
+    maxDelta: Math.round(maxDelta),
+  };
+}
+
+/** Build an amplified pixel-difference heatmap between two same-sized frames for visual QA. */
+export function buildDiffHeatmap(a: ImageData, b: ImageData, gain = 4): ImageData {
+  return buildDiffHeatmapPreview(a, b, gain, 0).image;
 }
 
 /**

@@ -223,6 +223,9 @@ export function DropstitchApp() {
 
   // Render Takes
   const [outputQuality, setOutputQuality] = useState<Quality>(initialPrefs.quality);
+  const [outputMarksSig, setOutputMarksSig] = useState<string>("");
+  const thresholdTimerRef = useRef<number | null>(null);
+  const suppressPlayheadSyncRef = useRef(false);
   const [takes, setTakes] = useState<RepairTake[]>([]);
   const [stageView, setStageView] = useState<StageViewMode>("single");
   const [singleSide, setSingleSide] = useState<"a" | "b">("a");
@@ -513,6 +516,7 @@ export function DropstitchApp() {
     setFailedMarks(new Set());
     setPreviewMid(null);
     setEtaText(null);
+    setOutputMarksSig("");
     setExportedClean(true);
   }, []);
 
@@ -632,6 +636,7 @@ export function DropstitchApp() {
         mode?: TaskMode;
         skipCuts?: boolean;
         thumbs?: ImageData[];
+        preserveOutputs?: boolean;
       },
     ) => {
       const t = opts?.t ?? threshold;
@@ -641,6 +646,7 @@ export function DropstitchApp() {
       const mode = opts?.mode ?? taskMode;
       const skipCuts = opts?.skipCuts ?? skipSceneCuts;
       const thumbs = opts?.thumbs ?? thumbsRaw;
+      const preserveOutputs = opts?.preserveOutputs ?? true;
 
       const detOpts = {
         threshold: t,
@@ -658,13 +664,22 @@ export function DropstitchApp() {
               ? detectBoth(nextLumas, detOpts, thumbs)
               : detectJumps(nextLumas, detOpts, thumbs);
 
+      if (preserveOutputs) {
+        suppressPlayheadSyncRef.current = true;
+      }
       setMarkers(result.markers);
       setSceneCuts(result.sceneCuts);
       setInferredPeriod(result.inferredPeriod);
       setScores(result.scores);
-      setSelected(0);
+      setSelected((prev) =>
+        preserveOutputs
+          ? Math.min(prev, Math.max(0, result.markers.length - 1))
+          : 0,
+      );
       setCellNudges(new Map());
-      clearOutputs();
+      if (!preserveOutputs) {
+        clearOutputs();
+      }
 
       const cutNote = result.sceneCuts.length
         ? ` · ${result.sceneCuts.length} cut${result.sceneCuts.length === 1 ? "" : "s"} ${skipCuts ? "ignored" : "shown"}`
@@ -768,7 +783,7 @@ export function DropstitchApp() {
           const keep = keepMarkersRef.current;
           keepMarkersRef.current = null;
           if (keep?.length) {
-            applyDetect(nextLumas, { thumbs: nextThumbs });
+            applyDetect(nextLumas, { thumbs: nextThumbs, preserveOutputs: false });
             setMarkers(keep);
           } else {
             const autoMode = diag.recommendedMode;
@@ -776,7 +791,7 @@ export function DropstitchApp() {
             setMuteAudio(
               autoMode === "drops" || (autoMode === "freezes" && freezeMode === "remove"),
             );
-            applyDetect(nextLumas, { mode: autoMode, thumbs: nextThumbs });
+            applyDetect(nextLumas, { mode: autoMode, thumbs: nextThumbs, preserveOutputs: false });
           }
           setPhase("ready");
         };
@@ -1042,14 +1057,22 @@ export function DropstitchApp() {
   const liveStatus = busy && elapsed ? `${status} · ${elapsed}s` : status;
   const hasOutput = repaired.size > 0 || replaced.size > 0 || removed.size > 0;
   const currentSettingsSig = `${quality}|${nativeRes ? 1 : 0}|${ensemble ? 1 : 0}|${colorMatch ? 1 : 0}|${blendStrength}|${backendPref}|${dropStyle}|${autoGate ? 1 : 0}`;
+  const currentMarksSig = useMemo(
+    () =>
+      `${taskMode}|${markers
+        .map((m) => `${m.afterIndex}:${m.kind ?? "d"}:${m.midCountOverride ?? ""}`)
+        .join(",")}`,
+    [taskMode, markers],
+  );
   const outputSettingsDiffer = useMemo(() => {
     if (!hasOutput) return false;
     if (outputQuality !== quality) return true;
+    if (outputMarksSig && outputMarksSig !== currentMarksSig) return true;
     for (const q of frameQa.values()) {
       if (q.settingsSig && q.settingsSig !== currentSettingsSig) return true;
     }
     return false;
-  }, [hasOutput, outputQuality, quality, frameQa, currentSettingsSig]);
+  }, [hasOutput, outputQuality, quality, outputMarksSig, currentMarksSig, frameQa, currentSettingsSig]);
 
   const handleClearRepair = useCallback(() => {
     clearOutputs();
@@ -1079,6 +1102,11 @@ export function DropstitchApp() {
     for (const k of removed) s.add(k);
     return s;
   }, [repaired, replaced, removed]);
+
+  const repairedFramesSorted = useMemo(
+    () => [...repairedIndexSet].sort((a, b) => a - b),
+    [repairedIndexSet],
+  );
 
   // Estimate RAM consumed by current outputs + saved Takes
   const ramEstimateMb = useMemo(() => {
@@ -1222,14 +1250,27 @@ export function DropstitchApp() {
   };
 
   const resolveFrameForSource = useCallback(
-    (sourceId: string, index: number, origFrame: ImageData): ImageData => {
+    (
+      sourceId: string,
+      index: number,
+      origFrame: ImageData,
+      includeInserted = false,
+    ): ImageData => {
       if (sourceId === "original") return origFrame;
       if (sourceId === "current") {
-        return replacedRef.current.get(index) ?? origFrame;
+        return (
+          replacedRef.current.get(index) ??
+          (includeInserted ? repairedRef.current.get(index)?.[0] : undefined) ??
+          origFrame
+        );
       }
       const take = takesRef.current.find((t) => t.id === sourceId);
       if (take) {
-        return take.replaced.get(index) ?? origFrame;
+        return (
+          take.replaced.get(index) ??
+          (includeInserted ? take.repaired.get(index)?.[0] : undefined) ??
+          origFrame
+        );
       }
       return origFrame;
     },
@@ -1941,6 +1982,7 @@ export function DropstitchApp() {
       if (savedId) setSourceA(savedId);
     }
     setOutputQuality(quality);
+    setOutputMarksSig(currentMarksSig);
     cancelRef.current = false;
     if (pipOn) await openProgressPip();
 
@@ -2762,8 +2804,8 @@ export function DropstitchApp() {
       setPlayhead(i);
       try {
         const orig = await getOrig(i);
-        const frameA = resolveFrameForSource(sourceARef.current, i, orig);
-        const frameB = resolveFrameForSource(sourceBRef.current, i, orig);
+        const frameA = resolveFrameForSource(sourceARef.current, i, orig, true);
+        const frameB = resolveFrameForSource(sourceBRef.current, i, orig, true);
         stageRef.current?.paintPair(frameA, frameB);
       } catch {
         /* ignore */
@@ -3215,9 +3257,9 @@ export function DropstitchApp() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  // Update inspector preview frames when selection or outputs change
+  // Update inspector preview frames only when drawer or lightbox is open (avoids 4K decodes on slider drag)
   useEffect(() => {
-    if (!current || !lumas.length) return;
+    if ((!drawerOpen && !peek) || !current || !lumas.length) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -3281,10 +3323,16 @@ export function DropstitchApp() {
     dropStyle,
     currentRun,
     currentCell,
+    drawerOpen,
+    peek,
   ]);
 
-  // Sync main monitor playhead when user switches to a different mark
+  // Sync main monitor playhead when user explicitly switches to a different mark
   useEffect(() => {
+    if (suppressPlayheadSyncRef.current) {
+      suppressPlayheadSyncRef.current = false;
+      return;
+    }
     if (!current || playing || workspace !== "repair") return;
     const target =
       taskMode === "cadence" && currentCell
@@ -3304,7 +3352,6 @@ export function DropstitchApp() {
     uiMode,
     meta,
     playhead,
-    current?.afterIndex,
     sourceA,
     sourceB,
     repaired,
@@ -3841,6 +3888,7 @@ export function DropstitchApp() {
                 ref={stageRef}
                 simpleMode
                 markerFrames={markers.map((m) => m.afterIndex)}
+                repairedFrames={repairedFramesSorted}
                 onSeekFrame={(f) => {
                   stopPlay();
                   void seekFrame(f);
@@ -3962,6 +4010,11 @@ export function DropstitchApp() {
               <div className="overflow-hidden rounded-[var(--radius-xl)] border border-border bg-surface p-3.5 shadow-[var(--ds-card-shadow)] sm:p-4">
                   <StageMonitor
                     ref={stageRef}
+                    repairedFrames={repairedFramesSorted}
+                    onSeekFrame={(f) => {
+                      stopPlay();
+                      void seekFrame(f);
+                    }}
                     meta={meta}
                     outFrames={outFrames}
                     fps={fps}
@@ -4264,7 +4317,15 @@ export function DropstitchApp() {
                   threshold={threshold}
                   onThreshold={(v) => {
                     setThreshold(v);
-                    if (lumas.length >= 3) applyDetect(lumas, { t: v });
+                    if (thresholdTimerRef.current != null) {
+                      window.clearTimeout(thresholdTimerRef.current);
+                    }
+                    if (lumas.length >= 3) {
+                      thresholdTimerRef.current = window.setTimeout(() => {
+                        thresholdTimerRef.current = null;
+                        applyDetect(lumas, { t: v, preserveOutputs: true });
+                      }, 40);
+                    }
                   }}
                   scanPreset={scanPreset}
                   onScanPreset={(next) => {

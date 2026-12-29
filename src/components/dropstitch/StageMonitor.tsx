@@ -31,7 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { durationLabel, formatTimecode } from "@/lib/dropstitch/format";
-import { buildDiffHeatmap } from "@/lib/dropstitch/qa";
+import { buildDiffHeatmapPreview } from "@/lib/dropstitch/qa";
 import type {
   ClipMeta,
   DiffGain,
@@ -248,6 +248,7 @@ export const StageMonitor = forwardRef<
     onSnapshotSaved?: (name: string) => void;
     simpleMode?: boolean;
     markerFrames?: number[];
+    repairedFrames?: number[];
     onSeekFrame?: (frame: number) => void;
   }
 >(function StageMonitor(props, ref) {
@@ -259,6 +260,7 @@ export const StageMonitor = forwardRef<
   const [wipePos, setWipePos] = useState(0.5);
   const [wipeOrient, setWipeOrient] = useState<WipeOrientation>("vertical");
   const [diffGain, setDiffGain] = useState<DiffGain>(4);
+  const [diffStats, setDiffStats] = useState<{ changedPct: number; maxDelta: number } | null>(null);
   const [blinkPhase, setBlinkPhase] = useState<"a" | "b">("b");
   const [zoom, setZoom] = useState<ZoomChoice>("fit");
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -413,12 +415,16 @@ export const StageMonitor = forwardRef<
     }
 
     if (mode === "diff") {
-      const diffImg =
-        leftImg.width === rightImg.width && leftImg.height === rightImg.height
-          ? buildDiffHeatmap(leftImg, rightImg, diffGainRef.current)
-          : leftImg;
-      const src = putBlit(blitA, diffImg);
+      const res = buildDiffHeatmapPreview(leftImg, rightImg, diffGainRef.current, 960);
+      const src = putBlit(blitA, res.image);
       drawFitted(ctx, src, 0, 0, cssW, cssH, z, px, py);
+      setDiffStats((prev) =>
+        prev &&
+        prev.maxDelta === res.maxDelta &&
+        Math.abs(prev.changedPct - res.changedPct) < 0.05
+          ? prev
+          : { changedPct: res.changedPct, maxDelta: res.maxDelta },
+      );
       drawGuides(ctx, cssW, cssH, guidesRef.current);
     }
   };
@@ -1023,6 +1029,43 @@ export const StageMonitor = forwardRef<
                 {loupe.b.luma - loupe.a.luma})
               </p>
             ) : null}
+          </div>
+        ) : null}
+
+        {props.viewMode === "diff" && diffStats ? (
+          <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-3">
+            <div className="pointer-events-auto inline-flex items-center gap-2 rounded-[8px] border border-white/15 bg-black/80 px-3 py-1.5 text-xs text-white/90 shadow-lg backdrop-blur-sm tabular-nums">
+              {diffStats.maxDelta === 0 ? (
+                <>
+                  <span>Identical frame · 0% changed</span>
+                  {props.repairedFrames && props.repairedFrames.length > 0 && props.onSeekFrame ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const cur = props.playhead ?? 0;
+                        const next =
+                          props.repairedFrames!.find((f) => f > cur) ?? props.repairedFrames![0]!;
+                        props.onSeekFrame!(next);
+                      }}
+                      className="rounded-[5px] bg-white px-2 py-0.5 text-[11px] font-medium text-[#111214] transition-opacity hover:opacity-90"
+                    >
+                      Jump to repaired f
+                      {(props.repairedFrames.find((f) => f > (props.playhead ?? 0)) ??
+                        props.repairedFrames[0]!) + 1}
+                    </button>
+                  ) : null}
+                </>
+              ) : (
+                <span>
+                  Diff {diffGain}× ·{" "}
+                  <strong className="font-semibold text-[#fbbf24]">
+                    {diffStats.changedPct.toFixed(1)}%
+                  </strong>{" "}
+                  changed · peak Δ{diffStats.maxDelta}
+                </span>
+              )}
+            </div>
           </div>
         ) : null}
 

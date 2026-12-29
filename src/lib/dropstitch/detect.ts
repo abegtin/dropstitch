@@ -149,13 +149,20 @@ export function localRatio(
   return scores.map((s, i) => s / (meds[i] || 1e-6));
 }
 
+const lumaHistCache = new WeakMap<Uint8Array, Float32Array>();
+const rgbHistCache = new WeakMap<ImageData, Float32Array>();
+const sceneCutsCache = new WeakMap<Uint8Array[], { thumbs?: ImageData[]; cuts: SceneCut[] }>();
+
 function lumaHist16(frame: Uint8Array): Float32Array {
+  const hit = lumaHistCache.get(frame);
+  if (hit) return hit;
   const h = new Float32Array(16);
   const n = frame.length;
   if (!n) return h;
   for (let i = 0; i < n; i++) h[frame[i]! >> 4]! += 1;
   const inv = 1 / n;
   for (let b = 0; b < 16; b++) h[b]! *= inv;
+  lumaHistCache.set(frame, h);
   return h;
 }
 
@@ -166,6 +173,8 @@ function histL1(a: Float32Array, b: Float32Array): number {
 }
 
 function rgbHist24(img: ImageData): Float32Array {
+  const hit = rgbHistCache.get(img);
+  if (hit) return hit;
   const h = new Float32Array(24);
   const d = img.data;
   const step = d.length > 48000 ? 16 : 4;
@@ -179,6 +188,7 @@ function rgbHist24(img: ImageData): Float32Array {
   if (!samples) return h;
   const inv = 1 / (samples * 3);
   for (let b = 0; b < 24; b++) h[b]! *= inv;
+  rgbHistCache.set(img, h);
   return h;
 }
 
@@ -218,6 +228,10 @@ export function detectSceneCuts(
   scores?: number[],
   thumbs?: ImageData[],
 ): SceneCut[] {
+  const cached = sceneCutsCache.get(lumas);
+  if (cached && cached.thumbs === thumbs && !scores) {
+    return cached.cuts;
+  }
   const s = scores ?? scorePairs(lumas);
   if (s.length < 2) return [];
   const ratio = localRatio(s, 6);
@@ -245,6 +259,9 @@ export function detectSceneCuts(
     if ((strongJump && (lumaBreak || colorBreak)) || extremeBreak) {
       cuts.push({ afterIndex: i, mad, histL1: hl1, ncc, rgbHistL1: rgbL1 });
     }
+  }
+  if (!scores) {
+    sceneCutsCache.set(lumas, { thumbs, cuts });
   }
   return cuts;
 }

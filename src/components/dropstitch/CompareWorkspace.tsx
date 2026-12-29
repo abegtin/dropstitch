@@ -8,6 +8,7 @@ import {
 import {
   AlertTriangle,
   ArrowLeftRight,
+  ArrowUpDown,
   Camera,
   ChevronLeft,
   ChevronRight,
@@ -33,7 +34,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { FileOpen } from "@/components/dropstitch/FileOpen";
 import { cn } from "@/lib/utils";
-import { buildDiffHeatmap } from "@/lib/dropstitch/qa";
+import { buildDiffHeatmapPreview } from "@/lib/dropstitch/qa";
 import type {
   DiffGain,
   PlaybackSpeed,
@@ -130,6 +131,7 @@ export function CompareWorkspace({
   const [viewMode, setViewMode] = useState<StageViewMode>("wipe");
   const [wipeOrient, setWipeOrient] = useState<WipeOrientation>("vertical");
   const [diffGain, setDiffGain] = useState<DiffGain>(4);
+  const [diffStats, setDiffStats] = useState<{ changedPct: number; maxDelta: number } | null>(null);
   const [flipSide, setFlipSide] = useState<"a" | "b">("b");
   const [blinkSide, setBlinkSide] = useState<"a" | "b">("b");
   const [wipePos, setWipePos] = useState(0.5);
@@ -250,12 +252,19 @@ export function CompareWorkspace({
       ctxB.drawImage(vb, 0, 0, w, h);
       const imgB = ctxB.getImageData(0, 0, w, h);
 
-      const diff = buildDiffHeatmap(imgA, imgB, diffGain);
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
+      const diff = buildDiffHeatmapPreview(imgA, imgB, diffGain, 960);
+      if (canvas.width !== diff.image.width || canvas.height !== diff.image.height) {
+        canvas.width = diff.image.width;
+        canvas.height = diff.image.height;
       }
-      canvas.getContext("2d")!.putImageData(diff, 0, 0);
+      canvas.getContext("2d")!.putImageData(diff.image, 0, 0);
+      setDiffStats((prev) =>
+        prev &&
+        prev.maxDelta === diff.maxDelta &&
+        Math.abs(prev.changedPct - diff.changedPct) < 0.05
+          ? prev
+          : { changedPct: diff.changedPct, maxDelta: diff.maxDelta },
+      );
     },
     [diffGain],
   );
@@ -1112,6 +1121,9 @@ export function CompareWorkspace({
                     const v = e.currentTarget;
                     setMetaA({ width: v.videoWidth, height: v.videoHeight, duration: v.duration });
                   }}
+                  onSeeked={() => {
+                    if (activeMode === "diff" && hasBoth) renderDiffNow(true);
+                  }}
                   style={{ transform: videoTransform }}
                   className="h-full w-full object-contain"
                 />
@@ -1157,6 +1169,9 @@ export function CompareWorkspace({
                     const v = e.currentTarget;
                     setMetaB({ width: v.videoWidth, height: v.videoHeight, duration: v.duration });
                   }}
+                  onSeeked={() => {
+                    if (activeMode === "diff" && hasBoth) renderDiffNow(true);
+                  }}
                   style={{ transform: videoTransform }}
                   className="h-full w-full object-contain"
                 />
@@ -1176,14 +1191,18 @@ export function CompareWorkspace({
 
             {/* Diff Canvas */}
             {activeMode === "diff" && hasBoth ? (
-              <div className="absolute inset-0 flex items-center justify-center overflow-hidden bg-bg">
+              <div className="absolute inset-0 flex items-center justify-center overflow-hidden bg-[#0a0b0d]">
                 <canvas
                   ref={diffCanvasRef}
                   style={{ transform: videoTransform }}
-                  className="h-full w-full object-contain"
+                  className="max-h-full max-w-full object-contain"
                 />
-                <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-[6px] bg-black/75 px-2 py-0.5 text-[11px] font-medium text-white/90">
-                  Diff {diffGain}× (A vs B)
+                <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-[6px] bg-black/75 px-2 py-0.5 text-[11px] font-medium text-white/90 tabular-nums backdrop-blur-sm">
+                  {diffStats
+                    ? diffStats.maxDelta === 0
+                      ? `Diff ${diffGain}× · Identical frame (0% changed)`
+                      : `Diff ${diffGain}× · ${diffStats.changedPct.toFixed(1)}% changed · peak Δ${diffStats.maxDelta}`
+                    : `Diff ${diffGain}× (A vs B)`}
                 </span>
               </div>
             ) : null}
@@ -1192,20 +1211,20 @@ export function CompareWorkspace({
             {activeMode === "wipe" && hasBoth ? (
               wipeOrient === "vertical" ? (
                 <div
-                  className="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-fg/95 shadow-[0_0_10px_rgba(0,0,0,0.85)]"
+                  className="pointer-events-none absolute inset-y-0 z-10 w-[2px] -translate-x-1/2 bg-white shadow-[0_0_10px_rgba(0,0,0,0.45)]"
                   style={{ left: `${(wipePos * 100).toFixed(2)}%` }}
                 >
-                  <div className="absolute left-1/2 top-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-fg/90 bg-bg/90 text-[10px] font-bold text-fg shadow-lg">
-                    ⇆
+                  <div className="absolute left-1/2 top-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-[#111214] shadow-[0_2px_10px_rgba(0,0,0,0.3)]">
+                    <ArrowLeftRight className="size-3.5" />
                   </div>
                 </div>
               ) : (
                 <div
-                  className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-fg/95 shadow-[0_0_10px_rgba(0,0,0,0.85)]"
+                  className="pointer-events-none absolute inset-x-0 z-10 h-[2px] -translate-y-1/2 bg-white shadow-[0_0_10px_rgba(0,0,0,0.45)]"
                   style={{ top: `${(wipePos * 100).toFixed(2)}%` }}
                 >
-                  <div className="absolute left-1/2 top-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-fg/90 bg-bg/90 text-[10px] font-bold text-fg shadow-lg">
-                    ⇅
+                  <div className="absolute left-1/2 top-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-[#111214] shadow-[0_2px_10px_rgba(0,0,0,0.3)]">
+                    <ArrowUpDown className="size-3.5" />
                   </div>
                 </div>
               )

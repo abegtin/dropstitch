@@ -66,18 +66,28 @@ function buildPipCss(p: PipPalette): string {
     html, body {
       margin: 0;
       height: 100%;
-      background: ${p.surface};
+      background: ${p.bg};
       color: ${p.fg};
       font-family: "Public Sans", -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, sans-serif;
       font-variant-numeric: tabular-nums;
       -webkit-font-smoothing: antialiased;
+      overflow: hidden;
     }
     .wrap {
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      justify-content: center;
       height: 100%;
-      padding: 14px 16px;
+      padding: 8px;
+    }
+    .card {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding: 11px 13px 12px;
+      border-radius: 10px;
+      border: 1px solid ${p.border};
+      background: ${p.surface};
     }
     .head {
       display: flex;
@@ -88,8 +98,8 @@ function buildPipCss(p: PipPalette): string {
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      font-size: 13px;
+      gap: 7px;
+      font-size: 12.5px;
       font-weight: 600;
       letter-spacing: -0.02em;
       color: ${p.fg};
@@ -98,8 +108,8 @@ function buildPipCss(p: PipPalette): string {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
       border-radius: 6px;
       border: 1px solid ${p.tileBorder};
       background: ${p.tileBg};
@@ -107,24 +117,31 @@ function buildPipCss(p: PipPalette): string {
       flex-shrink: 0;
     }
     .pct {
-      font-size: 12px;
+      font-size: 14px;
       font-weight: 600;
+      letter-spacing: -0.02em;
       color: ${p.fg};
     }
+    .meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      border-top: 1px solid ${p.border};
+      padding-top: 8px;
+    }
     .status {
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 500;
-      line-height: 1.35;
+      line-height: 1.3;
       color: ${p.fg};
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      margin-top: 8px;
     }
     .extra {
       font-size: 11px;
+      line-height: 1.3;
       color: ${p.subtle};
-      margin-top: 2px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -134,7 +151,6 @@ function buildPipCss(p: PipPalette): string {
       background: ${p.track};
       border-radius: 999px;
       overflow: hidden;
-      margin-top: 10px;
     }
     #pip-bar {
       height: 100%;
@@ -153,38 +169,47 @@ function paintCanvas(status: string, progress: number, extra: string) {
   const h = canvas.height;
   const pct = Math.round(Math.max(0, Math.min(1, progress)) * 100);
 
-  ctx.fillStyle = p.surface;
+  ctx.fillStyle = p.bg;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle top accent border
+  // Inner compact studio card
+  ctx.fillStyle = p.surface;
+  ctx.beginPath();
+  ctx.roundRect(14, 14, w - 28, h - 28, 18);
+  ctx.fill();
   ctx.strokeStyle = p.border;
   ctx.lineWidth = 2;
-  ctx.strokeRect(1, 1, w - 2, h - 2);
+  ctx.stroke();
 
-  // Brand title & right-aligned percentage
+  // Brand title & bold tabular percentage
   ctx.fillStyle = p.fg;
-  ctx.font = '600 26px "Public Sans", -apple-system, system-ui, sans-serif';
-  ctx.fillText("Dropstitch", 32, 52);
+  ctx.font = '600 24px "Public Sans", -apple-system, system-ui, sans-serif';
+  ctx.fillText("Dropstitch", 36, 54);
 
+  ctx.font = '600 28px "Public Sans", -apple-system, system-ui, sans-serif';
   const pctText = `${pct}%`;
   const pctW = ctx.measureText(pctText).width;
-  ctx.fillText(pctText, w - 32 - pctW, 52);
+  ctx.fillText(pctText, w - 36 - pctW, 56);
+
+  // Hairline divider
+  ctx.fillStyle = p.border;
+  ctx.fillRect(36, 70, w - 72, 1.5);
 
   // Status line
   ctx.fillStyle = p.fg;
   ctx.font = '500 22px "Public Sans", -apple-system, system-ui, sans-serif';
   const line = status.length > 48 ? status.slice(0, 47) + "…" : status;
-  ctx.fillText(line, 32, 102);
+  ctx.fillText(line, 36, 102);
 
   // Extra subtitle
   ctx.fillStyle = p.subtle;
   ctx.font = '400 18px "Public Sans", -apple-system, system-ui, sans-serif';
-  ctx.fillText(extra || "Keep this window visible", 32, 134);
+  ctx.fillText(extra || "Keep this window visible", 36, 128);
 
   // Rounded monochrome progress bar
-  const x = 32;
-  const y = 162;
-  const bw = w - 64;
+  const x = 36;
+  const y = 144;
+  const bw = w - 72;
   const bh = 12;
   const r = 6;
   ctx.fillStyle = p.track;
@@ -267,7 +292,7 @@ export async function openProgressPip(): Promise<boolean> {
   const api = dip();
   if (api?.requestWindow) {
     try {
-      const w = await api.requestWindow({ width: 356, height: 132 });
+      const w = await api.requestWindow({ width: 344, height: 112 });
       pipWin = w;
       w.document.title = "Dropstitch";
       const style = w.document.createElement("style");
@@ -276,16 +301,18 @@ export async function openProgressPip(): Promise<boolean> {
       w.document.head.appendChild(style);
       w.document.body.innerHTML = `
         <div class="wrap">
-          <div class="head">
-            <div class="brand">
-              <span class="icon">${SCISSORS_SVG}</span>
-              <span>Dropstitch</span>
+          <div class="card">
+            <div class="head">
+              <div class="brand">
+                <span class="icon">${SCISSORS_SVG}</span>
+                <span>Dropstitch</span>
+              </div>
+              <div class="pct" id="pip-pct">0%</div>
             </div>
-            <div class="pct" id="pip-pct">0%</div>
-          </div>
-          <div>
-            <div class="status" id="pip-status">Working…</div>
-            <div class="extra" id="pip-extra">Keep this window visible</div>
+            <div class="meta">
+              <div class="status" id="pip-status">Working…</div>
+              <div class="extra" id="pip-extra">Keep this window visible</div>
+            </div>
             <div class="track"><div id="pip-bar"></div></div>
           </div>
         </div>`;
@@ -306,7 +333,7 @@ export async function openProgressPip(): Promise<boolean> {
   try {
     canvas = document.createElement("canvas");
     canvas.width = 640;
-    canvas.height = 204;
+    canvas.height = 182;
     ctx = canvas.getContext("2d");
     paintCanvas("Working…", 0, "Keep this window visible");
     const stream = canvas.captureStream(8);

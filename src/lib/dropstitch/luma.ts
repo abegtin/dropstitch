@@ -7,10 +7,16 @@ export function lumaFromImageData(data: ImageData): Uint8Array {
   return out;
 }
 
+const downsample2xCache = new WeakMap<
+  Uint8Array,
+  { data: Uint8Array; width: number; height: number }
+>();
+
 /**
  * 2×2 box-average downsampler (e.g. 160×90 → 80×45) at near-zero CPU cost.
  * Keeps fast-motion MAD in the linear non-saturated regime (catches skips missed at full scale)
  * and smooths out high-frequency film/Topaz grain when scanning for duplicate freezes.
+ * Cached per immutable Uint8Array buffer via WeakMap.
  */
 export function downsampleLuma2x(
   luma: Uint8Array,
@@ -19,6 +25,8 @@ export function downsampleLuma2x(
 ): { data: Uint8Array; width: number; height: number } {
   const cw = Math.max(2, width >> 1);
   const ch = Math.max(2, height >> 1);
+  const hit = downsample2xCache.get(luma);
+  if (hit && hit.width === cw && hit.height === ch) return hit;
   const out = new Uint8Array(cw * ch);
   for (let y = 0; y < ch; y++) {
     const r0 = (y * 2) * width;
@@ -31,7 +39,9 @@ export function downsampleLuma2x(
         ((luma[r0 + x0]! + luma[r0 + x1]! + luma[r1 + x0]! + luma[r1 + x1]! + 2) >> 2) & 0xff;
     }
   }
-  return { data: out, width: cw, height: ch };
+  const res = { data: out, width: cw, height: ch };
+  downsample2xCache.set(luma, res);
+  return res;
 }
 
 /**
@@ -90,11 +100,17 @@ function inferLumaWidthFast(len: number): number {
  * Level 2 refines ±2 px on full analysis luma with parabolic subpixel interpolation for
  * slow-motion accuracy down to ~0.1 px.
  */
+const flowPyramidCache = new WeakMap<Uint8Array, WeakMap<Uint8Array, number>>();
+
 export function pairFlowPyramidP75(
   a: Uint8Array,
   b: Uint8Array,
   width = inferLumaWidthFast(a.length),
 ): number {
+  let inner = flowPyramidCache.get(a);
+  const hit = inner?.get(b);
+  if (hit !== undefined) return hit;
+
   const height = Math.max(1, Math.floor(a.length / width));
   if (width < 40 || height < 24) return 0;
 
@@ -207,7 +223,20 @@ export function pairFlowPyramidP75(
     }
   }
 
-  if (!mags.length) return 0;
+  if (!mags.length) {
+    if (!inner) {
+      inner = new WeakMap();
+      flowPyramidCache.set(a, inner);
+    }
+    inner.set(b, 0);
+    return 0;
+  }
   mags.sort((x, y) => x - y);
-  return mags[Math.min(mags.length - 1, Math.floor(mags.length * 0.75))]!;
+  const res = mags[Math.min(mags.length - 1, Math.floor(mags.length * 0.75))]!;
+  if (!inner) {
+    inner = new WeakMap();
+    flowPyramidCache.set(a, inner);
+  }
+  inner.set(b, res);
+  return res;
 }
