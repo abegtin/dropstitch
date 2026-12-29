@@ -196,6 +196,14 @@ See [`.env.example`](.env.example) for all optional build-time environment varia
 
 ---
 
+## Transparency note
+
+> [!NOTE]
+> **Built with AI-assisted coding ("vibecoded").**
+> Dropstitch was built by a filmmaker / VFX practitioner using AI coding agents to solve a real post-production headache — fixing stuttering AI video locally without paying for cloud renders or leaving the browser. Core detection, cadence smoothing, and export logic are verified with automated unit tests (`npm test`) and real-world renders, and everything runs 100% client-side with zero backend or telemetry. That said, sharp eyes are always welcome — if you spot an edge case, performance bottleneck, or cleaner architecture, issues and pull requests are gladly appreciated.
+
+---
+
 ## Privacy & License
 
 - **Zero server processing:** Videos are decoded, repaired, and encoded entirely inside your browser.
