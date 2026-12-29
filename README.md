@@ -21,12 +21,6 @@
   <a href="#self-hosting">Self-hosting</a>
 </p>
 
-<br />
-
-<img src="docs/demo-wipe.gif" alt="Dropstitch live Before vs After stutter repair wipe" width="760" />
-
-<sub>Left: broken AI video stutter &nbsp;·&nbsp; Right: only the damaged frames rebuilt locally via WebGPU RIFE / AMT-S. Clean frames pass through 1:1 untouched.</sub>
-
 </div>
 
 ---
