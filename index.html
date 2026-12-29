@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" data-theme="light" class="antialiased">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dropstitch — Fix Stuttering AI Video Locally</title>
+    <meta
+      name="description"
+      content="Surgical frame-by-frame repair for dropped frames, freezes, and AI micro-stutters — plus a live A/B wipe reviewer for comparing any two renders. Free, no sign-up, 100% local in your browser."
+    />
+    <meta name="theme-color" content="#f3f4f6" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://dropstitch-app.edgeone.dev/" />
+    <meta property="og:title" content="Dropstitch — Fix Stuttering AI Video Locally" />
+    <meta
+      property="og:description"
+      content="Automatically fixes freezes, skips, and AI micro-stutters locally with WebGPU RIFE/AMT-S — plus a live A/B wipe reviewer. Free, no sign-up, private."
+    />
+    <meta property="og:image" content="https://dropstitch-app.edgeone.dev/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:creator" content="@begtinOji" />
+    <meta name="twitter:title" content="Dropstitch — Fix Stuttering AI Video Locally" />
+    <meta
+      name="twitter:description"
+      content="Surgical frame-by-frame repair for freezes, skips, and AI micro-stutters + live A/B wipe reviewer. Free, no sign-up, 100% local in your browser."
+    />
+    <meta name="twitter:image" content="https://dropstitch-app.edgeone.dev/og.jpg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      try {
+        var raw = localStorage.getItem("dropstitch-prefs-v1");
+        if (raw) {
+          var p = JSON.parse(raw);
+          if (p && (p.theme === "dark" || p.theme === "light")) {
+            document.documentElement.dataset.theme = p.theme;
+            var tc = document.querySelector('meta[name="theme-color"]');
+            if (tc) tc.setAttribute("content", p.theme === "dark" ? "#101113" : "#f3f4f6");
+          }
+        }
+      } catch (e) {}
+    </script>
+  </head>
+  <body class="bg-bg text-fg">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

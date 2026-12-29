@@ -1,0 +1,277 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-29T16:28:00+03:00",
+  "title": "Design System: Dropstitch",
+  "extensions": {
+    "colorMeta": {
+      "obsidian-ink": {
+        "role": "primary",
+        "displayName": "Obsidian Ink",
+        "canonical": "#111214",
+        "tonalRamp": [
+          "#0b0c0e",
+          "#111214",
+          "#1d1f23",
+          "#34373e",
+          "#555961",
+          "#60656f",
+          "#c9cdd5",
+          "#f3f4f6"
+        ]
+      },
+      "silver-canvas": {
+        "role": "neutral",
+        "displayName": "Silver Canvas",
+        "canonical": "#f3f4f6",
+        "tonalRamp": [
+          "#16171a",
+          "#2b2d33",
+          "#4b505a",
+          "#60656f",
+          "#989da7",
+          "#d5d8df",
+          "#eaecf0",
+          "#f3f4f6"
+        ]
+      },
+      "dark-canvas": {
+        "role": "neutral",
+        "displayName": "Dark Canvas",
+        "canonical": "#101113",
+        "tonalRamp": [
+          "#08090a",
+          "#101113",
+          "#16171a",
+          "#212327",
+          "#272a30",
+          "#60656f",
+          "#9197a4",
+          "#f1f2f4"
+        ]
+      },
+      "dark-seg-active": {
+        "role": "neutral",
+        "displayName": "Dark Segmented Active",
+        "canonical": "#272a30",
+        "tonalRamp": [
+          "#101113",
+          "#16171a",
+          "#212327",
+          "#272a30",
+          "#3a3e47",
+          "#60656f",
+          "#9197a4",
+          "#f1f2f4"
+        ]
+      },
+      "signal-drop": {
+        "role": "semantic",
+        "displayName": "Signal Drop",
+        "canonical": "#c83e32",
+        "tonalRamp": [
+          "#4a120d",
+          "#7a2018",
+          "#a42e24",
+          "#c83e32",
+          "#d65a4f",
+          "#e58980",
+          "#f2bdb8",
+          "#fceae8"
+        ]
+      },
+      "signal-ok": {
+        "role": "semantic",
+        "displayName": "Signal OK",
+        "canonical": "#15804b",
+        "tonalRamp": [
+          "#082c1a",
+          "#0d4a2b",
+          "#11663c",
+          "#15804b",
+          "#2da268",
+          "#4cc38a",
+          "#9ce0bd",
+          "#e5f8ee"
+        ]
+      },
+      "signal-freeze": {
+        "role": "semantic",
+        "displayName": "Signal Freeze",
+        "canonical": "#475569",
+        "tonalRamp": [
+          "#141920",
+          "#222b36",
+          "#334050",
+          "#475569",
+          "#64768d",
+          "#8fa3b8",
+          "#c2d0de",
+          "#edf2f7"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Hero headline only (Fix stuttering AI video.)."
+      },
+      "subtitle": {
+        "displayName": "Subtitle",
+        "purpose": "Hero secondary value statement."
+      },
+      "panel-title": {
+        "displayName": "Panel Title",
+        "purpose": "Diagnosis summaries and modal titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Explanatory copy and guidance prose."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Buttons, segmented controls, and radio options."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Timecodes, metadata, and footer specs."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "Compact 11px Studio timeline labels and keycaps."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-shadow",
+        "value": "0 1px 2px rgba(17, 18, 20, 0.04)",
+        "purpose": "Subtle separation for secondary buttons and cards in Light mode."
+      },
+      {
+        "name": "shadow-soft",
+        "value": "0 12px 32px rgba(17, 18, 20, 0.09), 0 0 0 1px rgba(17, 18, 20, 0.06)",
+        "purpose": "Hero interactive wipe container and floating toasts."
+      },
+      {
+        "name": "modal-shadow",
+        "value": "0 24px 64px rgba(17, 18, 20, 0.16), 0 0 0 1px rgba(17, 18, 20, 0.08)",
+        "purpose": "In-app dialogs and overlays above --ds-scrim."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-snappy",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Primary UI control transitions, switch knobs, and focus state feedback (150ms)."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-contrast monochrome primary CTA (Open video, Fix video, Download fixed MP4).",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\">Open video</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: var(--ds-accent, #111214); color: var(--ds-accent-fg, #ffffff); font-family: 'Public Sans', system-ui, sans-serif; font-size: 13.5px; font-weight: 500; cursor: pointer; transition: opacity 150ms cubic-bezier(0.22,1,0.36,1), transform 150ms cubic-bezier(0.22,1,0.36,1); } .ds-btn-primary:hover { opacity: 0.9; } .ds-btn-primary:active { transform: scale(0.98); } .ds-btn-primary:focus-visible { outline: 2px solid rgba(17,18,20,0.4); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Bordered surface CTA for companion actions (Compare two files, Download Before / After).",
+      "html": "<button type=\"button\" class=\"ds-btn-secondary\">Compare two files</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border: 1px solid var(--ds-border-strong, rgba(17,18,20,0.17)); border-radius: 8px; background: var(--ds-surface, #ffffff); color: var(--ds-fg, #111214); font-family: 'Public Sans', system-ui, sans-serif; font-size: 13.5px; font-weight: 500; box-shadow: var(--ds-card-shadow, 0 1px 2px rgba(17,18,20,0.04)); cursor: pointer; transition: background-color 150ms cubic-bezier(0.22,1,0.36,1); } .ds-btn-secondary:hover { background: var(--ds-surface-2, #eaecf0); } .ds-btn-secondary:focus-visible { outline: 2px solid rgba(17,18,20,0.4); outline-offset: 2px; }"
+    },
+    {
+      "name": "Pill Switch",
+      "kind": "input",
+      "refersTo": "switch-track",
+      "description": "Monochrome pill toggle used for all binary repair and stage preferences.",
+      "html": "<button type=\"button\" role=\"switch\" aria-checked=\"true\" class=\"ds-switch ds-switch-on\"><span class=\"ds-switch-thumb\"></span></button>",
+      "css": ".ds-switch { position: relative; display: inline-flex; align-items: center; width: 38px; height: 22px; padding: 0; border: none; border-radius: 9999px; background: var(--ds-switch-off, #d5d8df); cursor: pointer; transition: background-color 150ms cubic-bezier(0.22,1,0.36,1); } .ds-switch-on { background: var(--ds-switch-on, #111214); } .ds-switch-thumb { width: 16px; height: 16px; border-radius: 9999px; background: var(--ds-switch-knob, #ffffff); box-shadow: 0 1px 2px rgba(0,0,0,0.24); transform: translateX(3px); transition: transform 150ms cubic-bezier(0.22,1,0.36,1); } .ds-switch-on .ds-switch-thumb { transform: translateX(19px); } .ds-switch:focus-visible { outline: 2px solid rgba(17,18,20,0.5); outline-offset: 2px; }"
+    },
+    {
+      "name": "Segmented Switcher",
+      "kind": "nav",
+      "refersTo": "segmented-control",
+      "description": "32px concentric segmented control with crisp Dual-Theme .ds-seg-active elevation.",
+      "html": "<div class=\"ds-seg\" role=\"tablist\"><button type=\"button\" class=\"ds-seg-item ds-seg-active\">Repair</button><button type=\"button\" class=\"ds-seg-item\">Compare</button></div>",
+      "css": ".ds-seg { display: inline-flex; align-items: center; height: 32px; padding: 3px; border-radius: 9px; border: 1px solid var(--ds-border, rgba(17,18,20,0.085)); background: var(--ds-bg, #f3f4f6); font-family: 'Public Sans', system-ui, sans-serif; } .ds-seg-item { height: 24px; padding: 0 12px; border: none; border-radius: 6px; background: transparent; color: var(--ds-muted, #555961); font-size: 12px; font-weight: 500; cursor: pointer; } .ds-seg-item:hover { color: var(--ds-fg, #111214); } .ds-seg-active { background: var(--ds-seg-active, #ffffff); color: var(--ds-fg, #111214); box-shadow: var(--ds-seg-shadow, 0 1px 2px rgba(17,18,20,0.08)), inset 0 0 0 1px var(--ds-seg-border, rgba(17,18,20,0.08)); }"
+    },
+    {
+      "name": "Quality Profile Option",
+      "kind": "card",
+      "refersTo": "inspector-rail",
+      "description": "Hairline-framed radio card with explicit monochrome radio dot and active ring.",
+      "html": "<button type=\"button\" role=\"radio\" aria-checked=\"true\" class=\"ds-opt ds-opt-active\"><span class=\"ds-dot\"></span><span><strong>Best quality</strong><small>Sharpest motion and fine detail</small></span><em>RIFE 4.26</em></button>",
+      "css": ".ds-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--ds-border, rgba(17,18,20,0.085)); background: transparent; text-align: left; font-family: 'Public Sans', system-ui, sans-serif; cursor: pointer; } .ds-opt-active { border-color: rgba(17,18,20,0.4); background: var(--ds-surface-2, #eaecf0); box-shadow: 0 0 0 1px rgba(17,18,20,0.12); } .ds-dot { width: 14px; height: 14px; border-radius: 9999px; background: var(--ds-fg, #111214); box-shadow: inset 0 0 0 4px var(--ds-fg, #111214); } .ds-opt strong { display: block; font-size: 13.5px; font-weight: 500; color: var(--ds-fg, #111214); } .ds-opt small { display: block; margin-top: 2px; font-size: 12px; color: var(--ds-subtle, #60656f); } .ds-opt em { font-style: normal; font-size: 12px; font-weight: 500; color: var(--ds-fg, #111214); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Precision Finishing Suite",
+    "overview": "Dropstitch is a browser-native video finishing instrument for AI filmmakers, VFX compositors, and editors who need to diagnose broken frames, rebuild stutters locally, and compare renders side by side. Its chrome stays strictly achromatic between Silver Light (#f3f4f6 / #ffffff) and Obsidian Dark (#101113 / #16171a) so the user's video frame is always the sole chromatic focus. Color enters only as a calibrated diagnostic signal — never as decorative orange, SaaS blue, or glowing gradients.",
+    "keyCharacteristics": [
+      "Achromatic Silver Light and Obsidian Dark chrome with full WCAG AA contrast (>= 4.5:1) on every text role.",
+      "Full-bleed edge alignment shared across the sticky 52px header, Hero stage, Auto/Studio rails, and Compare desk.",
+      "Turnkey 1-click Auto mode progressing cleanly into surgical Studio controls with identical 344px rail width.",
+      "Unified self-hosted Public Sans with global tabular-nums (zero monospace costume spam)."
+    ],
+    "rules": [
+      {
+        "name": "The Chromatic Silence Rule",
+        "body": "Never introduce decorative orange, amber glow, or generic SaaS blue on chrome, focus rings, or text selection (::selection stays monochrome).",
+        "section": "colors"
+      },
+      {
+        "name": "The Semantic-Only Signal Rule",
+        "body": "Crimson, emerald, and cool slate denote frame diagnostics and repair state only — never marketing emphasis.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dual-Theme Parity Rule",
+        "body": "Every surface, scrim, active pill, scrollbar, and <meta name=\"theme-color\"> resolves via --ds-* tokens across Light and Dark.",
+        "section": "colors"
+      },
+      {
+        "name": "The Zero-Costume-Mono Rule",
+        "body": "Never reach for monospace as technical decoration; rely on Public Sans + tabular-nums.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do keep the scissors mark next to Dropstitch and clickable @begtinOji (https://x.com/begtinOji) + Telegram (https://t.me/begtinoji).",
+      "Do enforce exact native aspect ratios in .ds-stage-host and >= 4.5:1 WCAG AA contrast in both themes.",
+      "Do use lucide-react icons everywhere (never Unicode ⇆ / ↗ or emoji) and <kbd> badges only for actual keyboard shortcuts.",
+      "Do theme browser surfaces (::selection, caret-color, thin scrollbars, <meta name=\"theme-color\">) from --ds-*."
+    ],
+    "donts": [
+      "Don't introduce orange, neon cyan, purple gradients, or generic SaaS blue accents.",
+      "Don't box workspace views into narrower max-w-* containers that break alignment with the full-bleed header.",
+      "Don't nest bordered cards inside the 344px inspector rails or replace <Switch /> toggles with raw checkboxes.",
+      "Don't add eyebrow/kicker labels above headlines or arbitrary 01/02/03 badges."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "163d8bc64534b63dbf928433c923f2a0ea342e32d5856218726d7b3a58233086"
+  }
+}

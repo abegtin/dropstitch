@@ -1,0 +1,40 @@
+{
+  "name": "dropstitch",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 8790",
+    "build": "vite build",
+    "build:edge": "node scripts/build-edge.mjs",
+    "fetch:models": "node scripts/fetch-models.mjs",
+    "deploy:edgeone": "node scripts/build-edge.mjs && npx edgeone makers deploy dist -n dropstitch-app -a overseas --skip-ai-gateway-sync",
+    "preview": "vite preview --host 127.0.0.1 --port 8790",
+    "postinstall": "node scripts/sync-ort.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "verify:suite": "node scripts/verify-suite.mjs"
+  },
+  "dependencies": {
+    "@mediabunny/prores": "^1.61.3",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.510.0",
+    "mediabunny": "^1.55.2",
+    "onnxruntime-web": "^1.29.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tailwind-merge": "^3.5.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.0",
+    "@types/node": "^22.16.5",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "tailwindcss": "^4.3.0",
+    "typescript": "^5.7.0",
+    "vite": "^8.2.0",
+    "vitest": "^4.0.0"
+  }
+}
