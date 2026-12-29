@@ -20,6 +20,7 @@ import type {
   CadenceCell,
   ClipDiagnosis,
   ClipMeta,
+  ComputeBackendPref,
   DropRepairStyle,
   JumpMarker,
   ModelLoadProgress,
@@ -45,6 +46,7 @@ export interface AutoRepairPanelProps {
   etaText: string | null;
   modelLoad: ModelLoadProgress | null;
   caps: ComputeCapabilities | null;
+  backendPref: ComputeBackendPref;
   lastBackend: { backend: ActiveBackend; ms: number } | null;
   autoPreset: AutoQualityPreset;
   onAutoPreset: (preset: AutoQualityPreset) => void;
@@ -135,6 +137,7 @@ function engineShortLabel(
   caps: ComputeCapabilities | null,
   last: { backend: ActiveBackend; ms: number } | null,
   quality: Quality,
+  backendPref: ComputeBackendPref,
 ) {
   if (last) {
     const name =
@@ -148,7 +151,13 @@ function engineShortLabel(
   }
   if (!caps) return "Checking hardware…";
   const kind = rifeKind(quality);
-  if (kind && caps.webgpu) {
+  if (!kind) return "Optical flow";
+  if (backendPref === "wasm-st") return "Local CPU (1T)";
+  if (backendPref === "wasm-mt") {
+    return caps.wasmThreaded ? `Local CPU (${caps.threads}T)` : "Local CPU";
+  }
+  if (backendPref === "webgpu" && caps.webgpu) return "WebGPU";
+  if (caps.webgpu) {
     const st = caps.webgpuCanary?.[canaryKeyFor(caps.adapterInfo, kind)];
     if (st === "verified") return "WebGPU verified";
     if (st === "failed") return `Local CPU (${caps.threads}T)`;
@@ -184,7 +193,7 @@ export function AutoRepairPanel(p: AutoRepairPanelProps) {
               : ""}
           </p>
 
-          {p.hasOutput && !p.settingsChanged ? (
+          {p.hasOutput && !p.busy && !p.settingsChanged ? (
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-muted">
               <span className="inline-flex items-center gap-1.5">
                 {qaHasCaution ? (
@@ -198,7 +207,10 @@ export function AutoRepairPanel(p: AutoRepairPanelProps) {
                 </strong>
               </span>
               <span>
-                Rebuilt <strong className="font-semibold text-fg">{p.repairedCount} frames</strong>
+                Rebuilt{" "}
+                <strong className="font-semibold text-fg">
+                  {p.repairedCount} frame{p.repairedCount === 1 ? "" : "s"}
+                </strong>
               </span>
             </div>
           ) : null}
@@ -314,7 +326,7 @@ export function AutoRepairPanel(p: AutoRepairPanelProps) {
           </>
         ) : null}
 
-        {p.hasOutput && !p.settingsChanged ? (
+        {p.hasOutput && !p.busy && !p.settingsChanged ? (
           <div className="rounded-[10px] border border-border bg-bg p-3.5">
             <p className="text-xs font-medium text-fg">Saved you a re-render?</p>
             <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
@@ -390,7 +402,7 @@ export function AutoRepairPanel(p: AutoRepairPanelProps) {
         ) : !p.hasOutput || p.settingsChanged ? (
           <>
             <div className="flex items-center justify-between text-xs text-subtle">
-              <span>{engineShortLabel(p.caps, p.lastBackend, p.quality)}</span>
+              <span>{engineShortLabel(p.caps, p.lastBackend, p.quality, p.backendPref)}</span>
               <span>100% local</span>
             </div>
             <Button

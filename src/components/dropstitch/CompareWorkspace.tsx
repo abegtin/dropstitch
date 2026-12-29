@@ -867,7 +867,14 @@ export function CompareWorkspace({
         </div>
       ) : null}
 
-      {repairClipName && hasRepairExport ? (
+      {repairClipName &&
+      hasRepairExport &&
+      !(
+        clipA &&
+        clipB &&
+        (clipA.label ?? clipA.file.name).startsWith(repairClipName) &&
+        (clipB.label ?? clipB.file.name).includes("(Repaired)")
+      ) ? (
         <div className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-ok/30 bg-surface px-3.5 py-2 text-xs">
           <span className="text-muted">
             Encoded repair output is ready for <strong className="text-fg">{repairClipName}</strong>.

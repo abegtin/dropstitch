@@ -37,10 +37,12 @@ export function ModelSelector({
   value,
   disabled,
   onChange,
+  onOpenModels,
 }: {
   value: Quality;
   disabled: boolean;
   onChange: (q: Quality) => void;
+  onOpenModels?: () => void;
 }) {
   const [cached, setCached] = useState<Set<RifeKind>>(new Set());
 
@@ -54,7 +56,18 @@ export function ModelSelector({
     <div>
       <div className="mb-2 flex items-center justify-between text-xs text-subtle">
         <span className="font-medium">Model</span>
-        <span>{OPTIONS.length} local</span>
+        {onOpenModels ? (
+          <button
+            type="button"
+            onClick={onOpenModels}
+            className="text-subtle underline decoration-border-strong underline-offset-2 transition-colors hover:text-fg hover:decoration-fg"
+            title="Manage local ONNX model cache"
+          >
+            Manage cache ({OPTIONS.length})
+          </button>
+        ) : (
+          <span>{OPTIONS.length} local</span>
+        )}
       </div>
       <div className="space-y-1" role="radiogroup" aria-label="Interpolation model">
         {OPTIONS.map((opt) => {

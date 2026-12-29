@@ -77,14 +77,14 @@ function buildPipCss(p: PipPalette): string {
       display: flex;
       flex-direction: column;
       justify-content: center;
-      height: 100%;
-      padding: 8px;
+      min-height: 100%;
+      padding: 6px 8px;
     }
     .card {
       display: flex;
       flex-direction: column;
-      gap: 9px;
-      padding: 11px 13px 12px;
+      gap: 8px;
+      padding: 10px 12px 11px;
       border-radius: 10px;
       border: 1px solid ${p.border};
       background: ${p.surface};
@@ -292,7 +292,9 @@ export async function openProgressPip(): Promise<boolean> {
   const api = dip();
   if (api?.requestWindow) {
     try {
-      const w = await api.requestWindow({ width: 344, height: 112 });
+      // macOS Chrome includes its ~56px Document PiP titlebar inside requested height;
+      // request 176px outer height (~120px inner) then self-fit once rendered.
+      const w = await api.requestWindow({ width: 356, height: 176 });
       pipWin = w;
       w.document.title = "Dropstitch";
       const style = w.document.createElement("style");
@@ -316,6 +318,20 @@ export async function openProgressPip(): Promise<boolean> {
             <div class="track"><div id="pip-bar"></div></div>
           </div>
         </div>`;
+      w.requestAnimationFrame(() => {
+        try {
+          if (w.closed) return;
+          const cardEl = w.document.querySelector(".card") as HTMLElement | null;
+          if (!cardEl) return;
+          const desiredInnerH = Math.ceil(cardEl.getBoundingClientRect().height) + 14;
+          const delta = desiredInnerH - w.innerHeight;
+          if (Math.abs(delta) > 4 && typeof w.resizeBy === "function") {
+            w.resizeBy(0, delta);
+          }
+        } catch {
+          /* resizeBy may be blocked by some browsers */
+        }
+      });
       w.addEventListener("pagehide", () => {
         if (pipWin === w) pipWin = null;
       });

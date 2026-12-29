@@ -1088,8 +1088,8 @@ export const StageMonitor = forwardRef<
                       className="rounded-[5px] bg-white px-2 py-0.5 text-[11px] font-medium text-[#111214] transition-opacity hover:opacity-90"
                     >
                       Jump to repaired f
-                      {(props.repairedFrames.find((f) => f > (props.playhead ?? 0)) ??
-                        props.repairedFrames[0]!) + 1}
+                      {props.repairedFrames.find((f) => f > (props.playhead ?? 0)) ??
+                        props.repairedFrames[0]!}
                     </button>
                   ) : null}
                 </>
@@ -1155,7 +1155,7 @@ export const StageMonitor = forwardRef<
           </div>
           <div className="flex items-center justify-between text-xs text-subtle tabular-nums">
             <span>
-              Frame {(props.playhead ?? 0) + 1} / {props.meta.frameCount}
+              Frame f{props.playhead ?? 0} / {Math.max(0, props.meta.frameCount - 1)}
             </span>
             {props.markerFrames && props.markerFrames.length > 0 ? (
               <span className="inline-flex items-center gap-1.5">

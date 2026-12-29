@@ -230,7 +230,9 @@ export function MarkersPanel({
                   className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
                 >
                   <span className="truncate">
-                    f{m.afterIndex} · {formatTimecode(m.afterIndex, fps, timecodeFormat)}
+                    {timecodeFormat === "frames"
+                      ? `f${m.afterIndex}`
+                      : `f${m.afterIndex} · ${formatTimecode(m.afterIndex, fps, timecodeFormat)}`}
                   </span>
                   {m.midCountOverride ? (
                     <span className="rounded bg-bg px-1 text-[9px] text-accent">

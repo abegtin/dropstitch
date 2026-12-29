@@ -711,7 +711,7 @@ export function DropstitchApp() {
         );
         setStatus(
           result.markers.length
-            ? `${result.markers.length} duplicate frames · ${runs.length} holds${cutNote}`
+            ? `${result.markers.length} duplicate frame${result.markers.length === 1 ? "" : "s"} · ${runs.length} hold${runs.length === 1 ? "" : "s"}${cutNote}`
             : `No freezes found${cutNote}`,
         );
       } else if (mode === "both") {
@@ -719,13 +719,13 @@ export function DropstitchApp() {
         const jumpsN = result.markers.filter((m) => m.kind !== "freeze").length;
         setStatus(
           holds || jumpsN
-            ? `${holds} freeze copies · ${jumpsN} skips${cutNote}`
+            ? `${holds} freeze ${holds === 1 ? "copy" : "copies"} · ${jumpsN} skip${jumpsN === 1 ? "" : "s"}${cutNote}`
             : `No holds or skips found${cutNote}`,
         );
       } else {
         setStatus(
           result.markers.length
-            ? `${result.markers.length} skips${
+            ? `${result.markers.length} skip${result.markers.length === 1 ? "" : "s"}${
                 result.inferredPeriod ? ` · ~${result.inferredPeriod}f cadence` : ""
               }${cutNote}`
             : `No jumps above threshold${cutNote}`,
@@ -3933,9 +3933,9 @@ export function DropstitchApp() {
                 guides="off"
                 onGuides={setGuides}
                 sourceA="original"
-                sourceB={hasOutput ? "current" : "original"}
+                sourceB={hasOutput && !busy ? "current" : "original"}
                 sourceOptions={
-                  hasOutput
+                  hasOutput && !busy
                     ? [
                         { id: "original", label: "Before" },
                         { id: "current", label: "After" },
@@ -3976,6 +3976,7 @@ export function DropstitchApp() {
               etaText={etaText}
               modelLoad={modelLoad}
               caps={caps}
+              backendPref={backendPref}
               lastBackend={lastBackend}
               autoPreset={autoPreset}
               onAutoPreset={applyAutoPreset}
@@ -4086,10 +4087,12 @@ export function DropstitchApp() {
                         {current ? (
                           <>
                             selected f{current.afterIndex}
-                            <span className="text-subtle">
-                              {" "}
-                              · {formatTimecode(current.afterIndex, fps, timecodeFormat)}
-                            </span>
+                            {timecodeFormat !== "frames" ? (
+                              <span className="text-subtle">
+                                {" "}
+                                · {formatTimecode(current.afterIndex, fps, timecodeFormat)}
+                              </span>
+                            ) : null}
                           </>
                         ) : (
                           <span className="text-subtle">no mark selected</span>
@@ -4369,6 +4372,7 @@ export function DropstitchApp() {
                   cadenceStats={cadenceStats}
                   onRescan={() => applyDetect(lumas)}
                   onOpenTelemetry={() => setTelemetryOpen(true)}
+                  onOpenModels={() => setModelsOpen(true)}
                   freezeMode={freezeMode}
                   onFreezeMode={(m) => {
                     setFreezeMode(m);

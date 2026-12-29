@@ -92,6 +92,7 @@ export interface SidebarProps {
   } | null;
   onRescan: () => void;
   onOpenTelemetry: () => void;
+  onOpenModels?: () => void;
 
   // Repair state
   freezeMode: FreezeMode;
@@ -202,6 +203,7 @@ function backendBadgeLabel(
   caps: ComputeCapabilities | null,
   last: { backend: ActiveBackend; ms: number } | null,
   quality: Quality,
+  backendPref: ComputeBackendPref,
 ) {
   if (last) {
     const name =
@@ -217,7 +219,11 @@ function backendBadgeLabel(
   }
   if (!caps) return "Checking engine…";
   const kind = rifeKind(quality);
-  if (kind && caps.webgpu) {
+  if (!kind) return "DIS Flow";
+  if (backendPref === "wasm-st") return "CPU 1T";
+  if (backendPref === "wasm-mt") return caps.wasmThreaded ? `CPU ${caps.threads}T` : "CPU 1T";
+  if (backendPref === "webgpu" && caps.webgpu) return "WebGPU";
+  if (caps.webgpu) {
     const st = caps.webgpuCanary?.[canaryKeyFor(caps.adapterInfo, kind)];
     if (st === "verified") return "WebGPU verified";
     if (st === "failed") {
@@ -602,7 +608,12 @@ export function SidebarPanels(p: SidebarProps) {
                   })}
                 </div>
 
-                <ModelSelector value={p.quality} disabled={p.busy} onChange={p.onQuality} />
+                <ModelSelector
+                  value={p.quality}
+                  disabled={p.busy}
+                  onChange={p.onQuality}
+                  onOpenModels={p.onOpenModels}
+                />
 
                 <div className="space-y-2.5 border-t border-border pt-3.5">
                   <SwitchRow
@@ -1262,7 +1273,7 @@ export function SidebarPanels(p: SidebarProps) {
             <span className="truncate">{qualityDisplayName(p.quality)}</span>
           </span>
           <span className="shrink-0 text-[11px] text-subtle tabular-nums">
-            {p.etaText ? p.etaText : backendBadgeLabel(p.caps, p.lastBackend, p.quality)}
+            {p.etaText ? p.etaText : backendBadgeLabel(p.caps, p.lastBackend, p.quality, p.backendPref)}
           </span>
         </div>
 
