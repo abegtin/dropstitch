@@ -1,6 +1,10 @@
 <div align="center">
 
-# ✂️ Dropstitch
+<a href="https://dropstitch-app.edgeone.dev">
+  <img src="docs/banner.jpg" alt="Dropstitch — Local AI video repair" width="100%" />
+</a>
+
+<br /><br />
 
 **Fix stuttering AI video and compare renders in one wipe — 100% locally in your browser.**
 
