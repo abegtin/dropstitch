@@ -40,9 +40,10 @@ export function IdleView({
             Compare renders in one wipe.
           </p>
 
-          <p className="mt-5 max-w-[44ch] text-[clamp(0.94rem,1.05vw,1.06rem)] leading-[1.58] text-muted">
-            Automatically detects frozen holds, skipped frames, and uneven AI motion — then
-            rebuilds only the broken frames right in your browser.
+          <p className="mt-5 max-w-[46ch] text-[clamp(0.94rem,1.05vw,1.06rem)] leading-[1.58] text-muted">
+            Unlike FPS boosters or global optical flow that smear every frame, Dropstitch detects
+            frozen holds, skips, and AI stutters — rebuilding only the broken frames while clean
+            footage stays untouched.
           </p>
 
           {!reading ? (
@@ -116,6 +117,15 @@ export function IdleView({
             ·
           </span>
           <span className="inline-flex items-center gap-x-3.5 whitespace-nowrap">
+            <a
+              href="https://github.com/abegtin/dropstitch"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-0.5 font-medium text-muted underline-offset-2 transition-colors hover:text-fg hover:underline"
+            >
+              GitHub
+              <ArrowUpRight className="size-3" />
+            </a>
             <a
               href="https://x.com/begtinOji"
               target="_blank"

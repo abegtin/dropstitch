@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { ArrowUpRight, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const SECTIONS: { title: string; keys?: boolean; rows: { k: string; v: string }[] }[] = [
@@ -172,6 +172,31 @@ export function HelpOverlay({ onClose }: { onClose: () => void }) {
               </section>
             ))
           )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-[var(--ds-well)] px-5 py-3 text-xs text-subtle">
+          <span>Open source (MIT) · 100% local in your browser</span>
+          <span className="inline-flex items-center gap-3.5">
+            <a
+              href="https://github.com/abegtin/dropstitch"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-0.5 font-medium text-muted transition-colors hover:text-fg"
+            >
+              GitHub
+              <ArrowUpRight className="size-3" />
+            </a>
+            <a
+              href="https://github.com/abegtin/dropstitch/issues"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-0.5 transition-colors hover:text-fg"
+            >
+              Report an issue
+              <ArrowUpRight className="size-3" />
+            </a>
+          </span>
         </div>
       </div>
     </div>

@@ -9,7 +9,7 @@
 **Fix stuttering AI video and compare renders in one wipe — 100% locally in your browser.**
 
 [![Try Live App](https://img.shields.io/badge/Try_Live_App-dropstitch--app.edgeone.dev-111214?style=for-the-badge)](https://dropstitch-app.edgeone.dev)
-[![Tests: 51 passed](https://img.shields.io/badge/Tests-51_passed-238636?style=for-the-badge)](https://github.com/abegtin/dropstitch/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/abegtin/dropstitch/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/abegtin/dropstitch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-555961?style=for-the-badge)](LICENSE)
 
 <p>
@@ -17,6 +17,7 @@
 </p>
 
 <p>
+  <a href="#why-dropstitch">Why Dropstitch</a> ·
   <a href="#what-it-fixes">What it fixes</a> ·
   <a href="#workspace-tour">Workspace tour</a> ·
   <a href="#quick-start">Quick start</a> ·
@@ -36,6 +37,20 @@
   <br />
   <sub><strong>0.5× slow-motion</strong> &nbsp;·&nbsp; <strong>Left:</strong> Mod-5 AI stutter &nbsp;·&nbsp; <strong>Right:</strong> rebuilt locally with <strong>RIFE 4.26</strong> &nbsp;·&nbsp; <a href="https://dropstitch-app.edgeone.dev">Drag the live wipe →</a></sub>
 </div>
+
+---
+
+## Why Dropstitch?
+
+Standard FPS boosters and NLE retiming tools interpolate **every frame across the entire clip** — which solves a different problem (changing frame rate or slow-motion) and often hurts stuttering AI shots:
+
+| | FPS boosters (`24 → 60 fps`) | Topaz Video AI / NLE Optical Flow | **Dropstitch (surgical repair)** |
+| :--- | :--- | :--- | :--- |
+| **Clean frames** | Re-synthesizes 100% of the shot (soap-opera motion, texture boiling) | Full re-encode / global optical-flow artifacts unless manually cut | **Untouched 1:1** — rebuilds only the broken frames |
+| **Dropped frames** | Splits every gap in half — a `2×` skip still accelerates `2×` | Topaz *Replace Duplicates* skips drops; NLEs require manual cutting per skip | **Auto-detects single & multi-frame drops** and rebuilds the gap |
+| **Freezes & mod-5 AI stutter** | Turns a 4f freeze into an 8f freeze | No automatic mod-4/5 cadence smoothing | **Detects & smooths exact holds and mod-4/5 pulsation**, keeping native 24/25/30 fps |
+| **Hard scene cuts** | Morphs across cuts unless split manually | Manual cut detection / slicing | **Auto-protected** (histogram + NCC cut guard) |
+| **Workflow & cost** | Desktop install + full re-render | Paid desktop license (`$299+` / subscription) | **Free, open-source, 100% local in your browser** + built-in A/B Wipe & Resolve/EDL markers |
 
 ---
 
@@ -127,7 +142,7 @@ npm run dev              # starts dev server with COOP/COEP headers at http://12
 
 ```bash
 npm run typecheck        # TypeScript strict check
-npm test                 # Run unit & studio test suite (Vitest, 48 tests)
+npm test                 # Run unit & studio test suite (Vitest, 51 tests)
 npm run build            # Static production build -> dist/
 npm run build:edge       # Edge-optimized build (<25 MB/file limit, CDN WASM)
 npm run preview          # Serve dist/ locally with COOP/COEP headers on :8790
