@@ -29,6 +29,16 @@
 
 ---
 
+<div align="center">
+  <a href="https://dropstitch-app.edgeone.dev">
+    <img src="docs/demo-wipe.gif" alt="Dropstitch Before and After RIFE 4.26 Wipe" width="760" />
+  </a>
+  <br />
+  <sub><strong>Left:</strong> 5-frame freeze holds &nbsp;·&nbsp; <strong>Right:</strong> rebuilt locally in the browser with <strong>RIFE 4.26</strong> &nbsp;·&nbsp; <a href="https://dropstitch-app.edgeone.dev">Drag the live wipe →</a></sub>
+</div>
+
+---
+
 ## What it fixes
 
 AI video generators (Seedance, Wan, Kling, Runway, Veo) and screen captures often ship with subtle temporal breaks. Dropstitch finds them automatically and repairs **only the broken transitions**:
@@ -58,24 +68,32 @@ AI video generators (Seedance, Wan, Kling, Runway, Veo) and screen captures ofte
   <tr>
     <td width="50%" valign="top">
       <strong>Auto Mode — 1-click turnkey repair</strong><br />
-      <sub>Instant diagnosis, clickable red hitch markers, quality presets, and Before / Wipe / After verification.</sub>
+      <sub>Automatic triage, clickable red hitch markers, quality presets, and Before / Wipe / After playback.</sub>
       <br /><br />
       <img src="docs/auto-mode.jpg" alt="Dropstitch Auto Mode" />
     </td>
     <td width="50%" valign="top">
       <strong>Studio Mode — surgical VFX desk</strong><br />
-      <sub>Motion Scope (MAD / Local Z), synced filmstrip, manual marks with 50-step Undo, Render Takes, and NLE exports.</sub>
+      <sub>Motion Scope (MAD / Local Z), mod-5 cadence detection, manual marks with 50-step Undo, Render Takes, and NLE exports.</sub>
       <br /><br />
       <img src="docs/studio-mode.jpg" alt="Dropstitch Studio Mode" />
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Landing &amp; Interactive Wipe — Obsidian Dark</strong><br />
+      <sub>Drop 1 video to repair or 2 files at once to jump straight into A/B Compare.</sub>
+      <br /><br />
+      <img src="docs/hero-dark.jpg" alt="Dropstitch Obsidian Dark theme" />
+    </td>
+    <td width="50%" valign="top">
+      <strong>Silver Light theme</strong><br />
+      <sub>High-contrast daylight workspace with synchronized real RIFE 4.26 motion scope.</sub>
+      <br /><br />
+      <img src="docs/hero-light.jpg" alt="Dropstitch Silver Light theme" />
+    </td>
+  </tr>
 </table>
-
-<details>
-  <summary><strong>Preview Silver Light theme &amp; Landing screen</strong></summary>
-  <br />
-  <img src="docs/hero-light.jpg" alt="Dropstitch Silver Light theme" />
-</details>
 
 ---
 
