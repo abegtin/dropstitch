@@ -96,7 +96,7 @@ export function IdleView({
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
             <Check className="size-3.5 text-subtle" />
-            Free to use
+            Free &amp; open source
           </span>
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
             <UserX className="size-3.5 text-subtle" />
