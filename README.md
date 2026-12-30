@@ -13,7 +13,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-555961?style=for-the-badge)](LICENSE)
 
 <p>
-  <strong>Free to use</strong> · <strong>No sign-up</strong> · <strong>WebGPU / WASM on your machine</strong> · <strong>Files never leave your device</strong>
+  <strong>Free &amp; open source</strong> · <strong>No sign-up</strong> · <strong>WebGPU / WASM on your machine</strong> · <strong>Files never leave your device</strong>
 </p>
 
 <p>
@@ -32,10 +32,10 @@
 
 <div align="center">
   <a href="https://dropstitch-app.edgeone.dev">
-    <img src="docs/demo-wipe.gif" alt="Dropstitch 0.5x Before and After RIFE 4.26 Wipe" width="680" />
+    <img src="docs/demo-wipe.webp" alt="Dropstitch 24fps Before and After RIFE 4.26 Wipe — AI stutter, Freeze hold, Dropped frame" width="720" />
   </a>
   <br />
-  <sub><strong>0.5× slow-motion</strong> &nbsp;·&nbsp; <strong>Left:</strong> Mod-5 AI stutter &nbsp;·&nbsp; <strong>Right:</strong> rebuilt locally with <strong>RIFE 4.26</strong> &nbsp;·&nbsp; <a href="https://dropstitch-app.edgeone.dev">Drag the live wipe →</a></sub>
+  <sub><strong>Native 24 fps (1×)</strong> &nbsp;·&nbsp; <strong>AI stutter · Freeze hold · Dropped frame</strong> &nbsp;·&nbsp; <strong>Right:</strong> rebuilt locally with <strong>RIFE 4.26</strong> &nbsp;·&nbsp; <a href="https://dropstitch-app.edgeone.dev">Drag the live wipe →</a></sub>
 </div>
 
 ---
@@ -162,7 +162,7 @@ dropstitch/
 │   ├── components/dropstitch/
 │   │   ├── DropstitchApp.tsx        # Top-level shell, Repair/Compare & Auto/Studio state
 │   │   ├── IdleView.tsx             # Fit-to-window landing stage
-│   │   ├── HeroWipeDemo.tsx         # Zero-asset interactive 24fps A/B stutter demo canvas
+│   │   ├── HeroWipeDemo.tsx         # Real-video interactive 24fps A/B stutter demo canvas
 │   │   ├── AutoRepairPanel.tsx      # 1-click Auto diagnosis & export rail
 │   │   ├── SidebarPanels.tsx        # Studio Scan / Repair / Export inspector rail
 │   │   ├── StageMonitor.tsx         # Aspect-locked video stage, Wipe/Side/Onion/Diff/Loupe & scrubber
