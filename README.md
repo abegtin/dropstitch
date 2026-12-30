@@ -56,7 +56,7 @@ AI video generators (Seedance, Wan, Kling, Runway, Veo) and screen captures ofte
 
 ## How it works in 10 seconds
 
-1. **Drop any video** (`MP4`, `HEVC`, `ProRes .mov`, or `WebM`, up to `3600f`) anywhere on the window — or drop **2 files at once** to jump straight into A/B Compare.
+1. **Drop any video** (`MP4`, `HEVC`, `ProRes .mov`, or `WebM`, up to `3600f`) anywhere on the window — or drop **2 videos at once** to jump straight into A/B Compare.
 2. **Inspect & fix in 1 click:** Auto mode highlights every detected hitch on the scrubber (click any red marker to jump straight to that frame) and repairs locally on your GPU.
 3. **Export cleanly:** Download the fixed MP4, a `0.5×` client-review Before/After wipe MP4, PNG/JPEG frame sequences, or **DaVinci Resolve CSV / CMX EDL / Premiere XML** markers.
 
@@ -82,7 +82,7 @@ AI video generators (Seedance, Wan, Kling, Runway, Veo) and screen captures ofte
   <tr>
     <td width="50%" valign="top">
       <strong>Landing &amp; Interactive Wipe — Obsidian Dark</strong><br />
-      <sub>Drop 1 video to repair or 2 files at once to jump straight into A/B Compare.</sub>
+      <sub>Drop 1 video to repair or 2 videos at once to jump straight into A/B Compare.</sub>
       <br /><br />
       <img src="docs/hero-dark.jpg" alt="Dropstitch Obsidian Dark theme" />
     </td>

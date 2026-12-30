@@ -223,7 +223,7 @@ export function GlobalDropOverlay({
               Drop video to scan and repair
             </p>
             <p className="mt-1.5 max-w-md text-xs leading-relaxed text-muted">
-              MP4 (H.264 / HEVC), ProRes (.mov), or WebM · Drop 2 files at once to open A/B Compare
+              MP4 (H.264 / HEVC), ProRes (.mov), or WebM · Drop 2 videos at once to open A/B Compare
             </p>
           </div>
         </div>

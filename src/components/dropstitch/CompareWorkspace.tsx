@@ -915,7 +915,7 @@ export function CompareWorkspace({
             <FileOpen onFile={onSetClipB} size="lg" label="Load B (After)" variant="secondary" />
           </div>
           <p className="mt-4 text-xs text-subtle">
-            Supports MP4, HEVC, ProRes (.mov), and WebM · Drop 2 files at once to pair immediately
+            Supports MP4, HEVC, ProRes (.mov), and WebM · Drop 2 videos at once to pair immediately
           </p>
         </div>
       ) : (

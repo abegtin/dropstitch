@@ -57,7 +57,7 @@ export function IdleView({
                 label="Open video"
               />
               <Button type="button" variant="secondary" size="lg" onClick={onOpenCompare}>
-                Compare two files
+                Compare two videos
               </Button>
             </div>
           ) : (
