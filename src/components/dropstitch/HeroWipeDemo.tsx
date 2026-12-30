@@ -21,7 +21,7 @@ const HITCH_SET_BY_ID: Record<DemoMode, Set<number>> = {
 };
 
 export function HeroWipeDemo() {
-  const [mode, setMode] = useState<DemoMode>("drop");
+  const [mode, setMode] = useState<DemoMode>("cadence");
   const [wipe, setWipe] = useState(0.5);
   const [playing, setPlaying] = useState(() =>
     typeof window !== "undefined"
@@ -183,21 +183,48 @@ export function HeroWipeDemo() {
     if (!playing) paintCurrentFrame();
   }, [wipe, playing, paintCurrentFrame]);
 
-  // Smooth rAF loop while playing and visible
+  // Frame-accurate presentation via requestVideoFrameCallback (zero browser throttling) with rAF fallback
   useEffect(() => {
-    let raf = 0;
-    const tick = () => {
-      if (visibleRef.current && !document.hidden) {
-        const v = videoRef.current;
-        if (v && (!v.paused || !hasVideoFrame)) {
+    const v = videoRef.current as
+      | (HTMLVideoElement & {
+          requestVideoFrameCallback?: (cb: () => void) => number;
+          cancelVideoFrameCallback?: (handle: number) => void;
+        })
+      | null;
+    if (!v) return;
+
+    let cancelled = false;
+    let rvfcId = 0;
+    let rafId = 0;
+
+    if (typeof v.requestVideoFrameCallback === "function") {
+      const onFrame = () => {
+        if (cancelled) return;
+        if (visibleRef.current && !document.hidden) {
           paintCurrentFrame();
         }
+        rvfcId = v.requestVideoFrameCallback!(onFrame);
+      };
+      rvfcId = v.requestVideoFrameCallback(onFrame);
+      return () => {
+        cancelled = true;
+        v.cancelVideoFrameCallback?.(rvfcId);
+      };
+    }
+
+    const tick = () => {
+      if (cancelled) return;
+      if (visibleRef.current && !document.hidden && (!v.paused || !hasVideoFrame)) {
+        paintCurrentFrame();
       }
-      raf = requestAnimationFrame(tick);
+      rafId = requestAnimationFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [paintCurrentFrame, hasVideoFrame]);
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
+  }, [mode, paintCurrentFrame, hasVideoFrame]);
 
   const updateWipeFromClientX = (clientX: number) => {
     const el = stageRef.current;
@@ -298,16 +325,7 @@ export function HeroWipeDemo() {
         }}
         className="relative aspect-[16/9] w-full cursor-ew-resize select-none touch-none overflow-hidden bg-[#0a0b0d]"
       >
-        {/* Instant first-paint poster while stacked MP4 buffers */}
-        {!hasVideoFrame && (
-          <img
-            src={HERO_POSTER}
-            alt="Before and after AI video stutter repair preview"
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-          />
-        )}
-
-        {/* Hidden video source (kept 1x1 opacity-0 rather than display:none so Safari/iOS decodes cleanly) */}
+        {/* Full-size hardware-decoded video layer directly behind the opaque canvas (prevents 1px browser throttling) */}
         <video
           ref={videoRef}
           key={activeClip.src}
@@ -317,7 +335,7 @@ export function HeroWipeDemo() {
           loop
           preload="auto"
           aria-hidden="true"
-          className="pointer-events-none absolute h-px w-px opacity-0"
+          className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover"
         />
 
         <canvas
@@ -325,28 +343,37 @@ export function HeroWipeDemo() {
           width={854}
           height={480}
           className={cn(
-            "block h-full w-full transition-opacity duration-200",
+            "relative z-10 block h-full w-full transition-opacity duration-200",
             hasVideoFrame ? "opacity-100" : "opacity-0",
           )}
         />
 
+        {/* Instant first-paint poster above both until the first decoded frame paints onto canvas */}
+        {!hasVideoFrame && (
+          <img
+            src={HERO_POSTER}
+            alt="Before and after AI video stutter repair preview"
+            className="pointer-events-none absolute inset-0 z-20 h-full w-full object-cover"
+          />
+        )}
+
         {/* Clean corner labels */}
         <span
           className={cn(
-            "pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-xs font-medium backdrop-blur-sm transition-colors",
+            "pointer-events-none absolute left-3 top-3 z-30 inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-xs font-medium backdrop-blur-sm transition-colors",
             glitchNow ? "bg-danger/90 text-white" : "bg-black/70 text-white/90",
           )}
         >
           Before · {glitchNow ? activeClip.glitchTag.toLowerCase() : "original"}
         </span>
 
-        <span className="pointer-events-none absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-[6px] bg-black/70 px-2.5 py-1 text-xs font-medium text-[#7fe0ab] backdrop-blur-sm">
+        <span className="pointer-events-none absolute right-3 top-3 z-30 inline-flex items-center gap-1.5 rounded-[6px] bg-black/70 px-2.5 py-1 text-xs font-medium text-[#7fe0ab] backdrop-blur-sm">
           After · RIFE 4.26
         </span>
 
         {/* Crisp white split line + clean handle */}
         <div
-          className="pointer-events-none absolute inset-y-0 w-[2px] -translate-x-1/2 bg-white shadow-[0_0_10px_rgba(0,0,0,0.45)]"
+          className="pointer-events-none absolute inset-y-0 z-30 w-[2px] -translate-x-1/2 bg-white shadow-[0_0_10px_rgba(0,0,0,0.45)]"
           style={{ left: `${(wipe * 100).toFixed(2)}%` }}
         >
           <button
