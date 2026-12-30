@@ -53,6 +53,7 @@ import {
   detectCadencePulsation,
   estimateCadenceGain,
 } from "@/lib/dropstitch/cadence";
+import { planFreezeFillOrder } from "@/lib/dropstitch/freeze-fill";
 import {
   computePostRepairQa,
   computeSharpnessRatio,
@@ -1024,7 +1025,7 @@ export function DropstitchApp() {
       cutSet,
       lumas,
       analysisDims.w,
-      3,
+      4,
       midCounts,
     );
   }, [taskMode, dropStyle, meta, scores, markers, midCount, cutSet, lumas, analysisDims.w]);
@@ -1354,7 +1355,7 @@ export function DropstitchApp() {
     } else {
       setQuality("rife426");
       setNativeRes(true);
-      setEnsemble(true);
+      setEnsemble(false);
     }
   };
 
@@ -1897,24 +1898,40 @@ export function DropstitchApp() {
         const nextRep = startingFreshModel ? new Map<number, ImageData>() : new Map(replaced);
         const nextQa = startingFreshModel ? new Map<number, FrameQaInfo>() : new Map(frameQa);
         const n = currentRun.extras.length;
-        for (let k = 0; k < n; k++) {
-          const t = (k + 1) / (n + 1);
+        const plan = planFreezeFillOrder(n);
+        const holdFrames = new Map<number, ImageData>([
+          [-1, a],
+          [n, b],
+        ]);
+        for (let si = 0; si < plan.length; si++) {
+          const step = plan[si]!;
+          const leftImg = holdFrames.get(step.left) ?? a;
+          const rightImg = holdFrames.get(step.right) ?? b;
           const res = await repairMarkerDetailed(
-            a,
-            b,
+            leftImg,
+            rightImg,
             quality,
             colorMatch,
             inferCap,
-            t,
+            step.t,
             ensemble,
             backendPref,
             onModelProg,
           );
           setModelLoad(null);
-          const { frame, qa } = finalizeFrame(res.frame, a, b, t, res.backend, res.ms, res.wasWarm);
-          nextRep.set(currentRun.extras[k]!, frame);
-          nextQa.set(currentRun.extras[k]!, qa);
-          setProgress((k + 1) / n);
+          const { frame, qa } = finalizeFrame(
+            res.frame,
+            leftImg,
+            rightImg,
+            step.t,
+            res.backend,
+            res.ms,
+            res.wasWarm,
+          );
+          holdFrames.set(step.index, frame);
+          nextRep.set(currentRun.extras[step.index]!, frame);
+          nextQa.set(currentRun.extras[step.index]!, qa);
+          setProgress((si + 1) / plan.length);
         }
         setReplaced(nextRep);
         setFrameQa(nextQa);
@@ -2176,23 +2193,30 @@ export function DropstitchApp() {
               const a = await grabInfer(run.keep);
               const b = await grabInfer(run.next);
               const n = run.extras.length;
-              for (let k = 0; k < n; k++) {
+              const plan = planFreezeFillOrder(n);
+              const holdFrames = new Map<number, ImageData>([
+                [-1, a],
+                [n, b],
+              ]);
+              for (const step of plan) {
                 if (cancelRef.current) break;
-                const outIdx = run.extras[k]!;
+                const outIdx = run.extras[step.index]!;
                 if (keepExisting && nextRep.has(outIdx) && frameMatchesCurrent(nextQa, outIdx)) {
+                  holdFrames.set(step.index, nextRep.get(outIdx)!);
                   done++;
                   setProgress((done / total) * (work === "both" ? 0.5 : 1));
                   continue;
                 }
                 await yieldToUi();
-                const t = (k + 1) / (n + 1);
+                const leftImg = holdFrames.get(step.left) ?? a;
+                const rightImg = holdFrames.get(step.right) ?? b;
                 const res = await repairMarkerDetailed(
-                  a,
-                  b,
+                  leftImg,
+                  rightImg,
                   quality,
                   colorMatch,
                   inferCap,
-                  t,
+                  step.t,
                   ensemble,
                   backendPref,
                   onModelProg,
@@ -2200,13 +2224,14 @@ export function DropstitchApp() {
                 setModelLoad(null);
                 const { frame, qa } = finalizeFrame(
                   res.frame,
-                  a,
-                  b,
-                  t,
+                  leftImg,
+                  rightImg,
+                  step.t,
                   res.backend,
                   res.ms,
                   res.wasWarm,
                 );
+                holdFrames.set(step.index, frame);
                 nextRep.set(outIdx, frame);
                 nextQa.set(outIdx, qa);
                 nextFailed.delete(outIdx);
@@ -2287,7 +2312,7 @@ export function DropstitchApp() {
         cutSet,
         lumas,
         analysisDims.w,
-        3,
+        4,
         seamMidCounts,
       );
       if (!targetSeamCells.length) {

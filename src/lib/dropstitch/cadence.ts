@@ -269,7 +269,7 @@ export function buildSeamCellsForDrops(
   cutSet?: Set<number>,
   lumas?: Uint8Array[],
   lumaWidth?: number,
-  halfWidth = 3,
+  halfWidth = 4,
   midCounts?: Map<number, number>,
 ): CadenceCell[] {
   if (!dropIndices.length || scores.length < 3 || frameCount < 5) return [];
@@ -282,7 +282,7 @@ export function buildSeamCellsForDrops(
 
   for (const m of sorted) {
     const midN = Math.max(1, midCounts?.get(m) ?? 1);
-    const hw = midN >= 2 ? Math.max(halfWidth, Math.min(6, halfWidth + midN)) : halfWidth;
+    const hw = midN >= 2 ? Math.max(halfWidth, Math.min(6, halfWidth + midN - 1)) : halfWidth;
     let start = Math.max(0, m - hw);
     let end = Math.min(frameCount - 1, m + 1 + hw);
     if (cutSet?.size) {
@@ -326,7 +326,14 @@ export function buildSeamCellsForDrops(
   const cells: CadenceCell[] = [];
   for (const sp of spans) {
     const span = sp.end - sp.start;
-    const cum = cellArcSteps(scores, sp.start, sp.end, lumas, lumaWidth);
+    // Enforce minimum physical step weight (midN + 1)x local baseline on marked drop pairs
+    // so fast-motion luma MAD saturation never under-redistributes a skip and leaves a residual kick.
+    const spikeMinMult = new Map<number, number>();
+    for (const sIdx of sp.spikes) {
+      const midN = Math.max(1, midCounts?.get(sIdx) ?? 1);
+      spikeMinMult.set(sIdx, midN + 1);
+    }
+    const cum = cellArcSteps(scores, sp.start, sp.end, lumas, lumaWidth, spikeMinMult);
     const total = cum[span]!;
     if (total <= 1e-6) continue;
     const slots: CadenceSlot[] = [];
@@ -375,6 +382,7 @@ function cellArcSteps(
   end: number,
   lumas?: Uint8Array[],
   lumaWidth?: number,
+  spikeMinMult?: Map<number, number>,
 ): Float64Array {
   const span = end - start;
   const madSteps = new Float64Array(span);
@@ -403,14 +411,36 @@ function cellArcSteps(
     }
   }
 
-  const cum = new Float64Array(span + 1);
+  const rawSteps = new Float64Array(span);
   for (let k = 0; k < span; k++) {
     const nm = madSum > 1e-9 ? madSteps[k]! / madSum : 1 / span;
-    const step =
+    rawSteps[k] =
       flowWeight > 0
         ? (1 - flowWeight) * nm + flowWeight * (flowSteps[k]! / flowSum)
         : nm;
-    cum[k + 1] = cum[k]! + step;
+  }
+
+  if (spikeMinMult && spikeMinMult.size > 0) {
+    const nonSpike: number[] = [];
+    for (let k = 0; k < span; k++) {
+      if (!spikeMinMult.has(start + k) && rawSteps[k]! > 0) nonSpike.push(rawSteps[k]!);
+    }
+    const base = nonSpike.length ? median(nonSpike) : 1 / span;
+    if (base > 1e-9) {
+      for (let k = 0; k < span; k++) {
+        const mult = spikeMinMult.get(start + k);
+        if (mult && rawSteps[k]! < mult * base) {
+          rawSteps[k] = mult * base;
+        }
+      }
+    }
+  }
+
+  let total = 0;
+  for (let k = 0; k < span; k++) total += rawSteps[k]!;
+  const cum = new Float64Array(span + 1);
+  for (let k = 0; k < span; k++) {
+    cum[k + 1] = cum[k]! + (total > 1e-9 ? rawSteps[k]! / total : 1 / span);
   }
   return cum;
 }

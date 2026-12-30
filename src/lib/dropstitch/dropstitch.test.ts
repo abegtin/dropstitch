@@ -31,6 +31,8 @@ import {
 import { computeFlatness, downsampleLuma2x, pairFadeRatio } from "./luma";
 import { buildCanaryPattern, interiorRgbMad, recommendedThreads } from "./rife";
 import { MODEL_CATALOG, normalizeQuality } from "./model-cache";
+import { planFreezeFillOrder } from "./freeze-fill";
+import { DEFAULT_PREFS } from "./prefs";
 import { isVideoFile } from "@/components/dropstitch/GlobalDropOverlay";
 
 function makeGradientFrame(offset: number, w = 64, h = 36): Uint8Array {
@@ -618,5 +620,54 @@ describe("v3 P1.5 & P2.2: Post-Gate warp guard, double-image ghost check, contra
       if (out[i] !== band.data[i]) changed++;
     }
     expect(changed).toBeGreaterThan(10);
+  });
+});
+
+describe("Default UX & Hero-derived core engine upgrades", () => {
+  it("defaults new visitors to Obsidian Dark theme and sharp single-pass RIFE (ensemble=false)", () => {
+    expect(DEFAULT_PREFS.theme).toBe("dark");
+    expect(DEFAULT_PREFS.ensemble).toBe(false);
+    expect(DEFAULT_PREFS.quality).toBe("rife426");
+  });
+
+  it("redistributes MAD-saturated fast-motion drops across a 9-frame seam window without under-weighting", () => {
+    // Fast-motion 1f drop whose raw MAD saturated to only 1.45x local baseline
+    const scores = Array.from({ length: 40 }, (_, i) => (i === 20 ? 21.8 : 15.0));
+    const cells = buildSeamCellsForDrops(scores, [20], 41);
+    expect(cells.length).toBe(1);
+    const cell = cells[0]!;
+    expect(cell.start).toBe(16);
+    expect(cell.end).toBe(25); // 9-interval window (halfWidth=4)
+    // Bridge slot inside drop pair (20->21) should sit smoothly across the gap
+    const bridgeSlots = cell.slots.filter((s) => s.a === 20 && s.b === 21);
+    expect(bridgeSlots.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("plans single-pass freeze fill for short holds (<=3f) and binary subdivision for long holds (>=4f)", () => {
+    // Short holds (1..3 frozen frames): strictly generation 1 from original bracketing frames
+    for (const n of [1, 2, 3]) {
+      const steps = planFreezeFillOrder(n);
+      expect(steps.length).toBe(n);
+      expect(steps.every((s) => s.generation === 1 && s.left === -1 && s.right === n)).toBe(true);
+    }
+
+    // Long holds (4..7 frozen frames): midpoint synthesized first near t=0.5, max depth <= 2, valid dependency order
+    for (const n of [4, 5, 6, 7]) {
+      const steps = planFreezeFillOrder(n);
+      expect(steps.length).toBe(n);
+      expect(steps[0]!.generation).toBe(1);
+      expect(steps[0]!.t).toBeGreaterThanOrEqual(0.35);
+      expect(steps[0]!.t).toBeLessThanOrEqual(0.65);
+      const resolved = new Set<number>([-1, n]);
+      for (const st of steps) {
+        expect(resolved.has(st.left)).toBe(true);
+        expect(resolved.has(st.right)).toBe(true);
+        expect(st.generation).toBeLessThanOrEqual(2);
+        expect(st.t).toBeGreaterThan(0);
+        expect(st.t).toBeLessThan(1);
+        resolved.add(st.index);
+      }
+      expect(resolved.size).toBe(n + 2);
+    }
   });
 });

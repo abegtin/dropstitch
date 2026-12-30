@@ -57,11 +57,11 @@ const PREFS_KEY = "dropstitch-prefs-v1";
 export const DEFAULT_PREFS: UserPrefs = {
   version: 1,
   uiMode: "auto",
-  theme: "light",
+  theme: "dark",
   quality: "rife426",
   backendPref: "auto",
   nativeRes: true,
-  ensemble: true,
+  ensemble: false,
   colorMatch: true,
   blendStrength: 100,
   dropStyle: "insert",
