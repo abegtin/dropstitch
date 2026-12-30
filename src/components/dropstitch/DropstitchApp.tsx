@@ -347,6 +347,7 @@ export function DropstitchApp() {
   uiModeRef.current = uiMode;
 
   const cancelRef = useRef(false);
+  const loadSeqRef = useRef(0);
   const recoveredRef = useRef(false);
   const loadFromFileRef = useRef<(file: File) => Promise<void>>(async () => {});
   const keepMarkersRef = useRef<JumpMarker[] | null>(null);
@@ -529,11 +530,14 @@ export function DropstitchApp() {
     sessionRef.current = null;
     previewCacheRef.current.clear();
     cancelRef.current = true;
+    loadSeqRef.current += 1;
+    keepMarkersRef.current = null;
     stopInterpWorker();
     void releaseWakeLock();
-    void clearStashedClip();
+    void clearStashedClip().catch(() => {});
     clearSnap();
     dlog("reset");
+    setBooting(false);
     setPhase("idle");
     setStatus("");
     setError(null);
@@ -738,6 +742,7 @@ export function DropstitchApp() {
 
   const loadFromFile = useCallback(
     async (file: File) => {
+      const seq = ++loadSeqRef.current;
       setWorkspace("repair");
       setError(null);
       setPhase("reading");
@@ -758,15 +763,20 @@ export function DropstitchApp() {
       setExportFilenameStem(file.name.replace(/\.[^.]+$/, "") + "-dropstitch");
       previewCacheRef.current.clear();
       sourceFileRef.current = file;
-      void stashClip(file);
+      void stashClip(file).catch(() => {});
       dlog("load.start", { name: file.name, size: file.size, type: file.type });
       try {
         void sessionRef.current?.input.dispose();
         sessionRef.current = null;
         const decoded = await extractAnalysisFromFile(file, (d, t) => {
+          if (loadSeqRef.current !== seq) return;
           setProgress(Math.min(1, d / Math.max(t, 1)));
           setStatus(`Decoding frames ${d}`);
         });
+        if (loadSeqRef.current !== seq) {
+          void decoded?.session.input.dispose();
+          return;
+        }
 
         const finish = (
           nextLumas: Uint8Array[],
@@ -830,12 +840,18 @@ export function DropstitchApp() {
         }
 
         const video = await loadVideo(file);
+        if (loadSeqRef.current !== seq) {
+          if (video.src.startsWith("blob:")) URL.revokeObjectURL(video.src);
+          return;
+        }
         videoRef.current = video;
         const useFps = 24;
         const analysis = await extractAnalysisSeek(video, useFps, (d, t) => {
+          if (loadSeqRef.current !== seq) return;
           setProgress(d / t);
           setStatus(`Reading frames ${d} / ${t} (seek fallback)`);
         });
+        if (loadSeqRef.current !== seq) return;
         setLumas(analysis.lumas);
         setThumbsRaw(analysis.thumbs);
         setThumbSrc(analysis.thumbs.map(thumbUrl));
@@ -859,13 +875,22 @@ export function DropstitchApp() {
           analysis.analysisH,
         );
       } catch (e) {
+        if (loadSeqRef.current !== seq) return;
         dlog("load.fail", { message: e instanceof Error ? e.message : String(e) });
         setError(
           e instanceof Error
             ? e.message
             : "Could not read that video. Use MP4 (H.264) or ProRes 422/HQ/LT/Proxy (.mov).",
         );
-        setPhase(readSnap() ? "ready" : "idle");
+        // Never leave the user trapped on an empty Reloading screen with meta set but lumas=[]
+        if (!sessionRef.current && !videoRef.current) {
+          clearSnap();
+          setMeta(null);
+          setLumas([]);
+          setPhase("idle");
+        } else {
+          setPhase("ready");
+        }
       }
     },
     [applyDetect, freezeMode],
@@ -2959,42 +2984,65 @@ export function DropstitchApp() {
   useEffect(() => {
     if (recoveredRef.current) return;
     recoveredRef.current = true;
+    const bootSeq = loadSeqRef.current;
     installCrashHooks();
     void probeComputeCapabilities().then((c) => {
       setCaps(c);
       dlog("caps", c);
     });
     const snap = readSnap();
-    if (snap) {
-      keepMarkersRef.current = snap.markers;
-      setMeta(snap.meta);
-      setMarkers(snap.markers);
-      setSelected(snap.selected);
-      setThreshold(snap.threshold);
-      setCadence(snap.cadence);
-      setCustomPeriod(snap.customPeriod);
-      setQuality(snap.quality);
-      setRepairMode(snap.repairMode);
-      setBlackCount(snap.blackCount);
-      setColorMatch(snap.colorMatch);
-      setFullRes(snap.fullRes);
-      if (snap.nativeRes !== undefined) setNativeRes(snap.nativeRes);
-      if (snap.ensemble !== undefined) setEnsemble(snap.ensemble);
-      if (snap.midCount !== undefined) setMidCount(snap.midCount);
-      if (snap.scanPreset) setScanPreset(snap.scanPreset);
-      if (snap.taskMode) setTaskMode(snap.taskMode);
-      if (snap.freezeMode) setFreezeMode(snap.freezeMode);
-      if (snap.skipSceneCuts !== undefined) setSkipSceneCuts(snap.skipSceneCuts);
-      if (snap.backendPref) setBackendPref(snap.backendPref);
-      setPhase("reading");
-      setStatus("Reloading frames…");
+    if (!snap) {
+      setBooting(false);
+      return;
     }
-    void loadStashedClip()
+    void loadStashedClip(snap.meta?.name)
       .then((file) => {
-        if (file) return loadFromFileRef.current(file);
+        // User already cancelled or opened another clip while IDB was resolving
+        if (loadSeqRef.current !== bootSeq) return;
+        if (!file) {
+          // Stale sessionStorage snap (e.g., cleared/evicted IDB or closed in another tab):
+          // recover cleanly to Start screen instead of hanging on "Reloading frames…"
+          clearSnap();
+          keepMarkersRef.current = null;
+          setMeta(null);
+          setPhase("idle");
+          setStatus("");
+          return;
+        }
+        keepMarkersRef.current = snap.markers;
+        setMeta(snap.meta);
+        setMarkers(snap.markers);
+        setSelected(snap.selected);
+        setThreshold(snap.threshold);
+        setCadence(snap.cadence);
+        setCustomPeriod(snap.customPeriod);
+        setQuality(snap.quality);
+        setRepairMode(snap.repairMode);
+        setBlackCount(snap.blackCount);
+        setColorMatch(snap.colorMatch);
+        setFullRes(snap.fullRes);
+        if (snap.nativeRes !== undefined) setNativeRes(snap.nativeRes);
+        if (snap.ensemble !== undefined) setEnsemble(snap.ensemble);
+        if (snap.midCount !== undefined) setMidCount(snap.midCount);
+        if (snap.scanPreset) setScanPreset(snap.scanPreset);
+        if (snap.taskMode) setTaskMode(snap.taskMode);
+        if (snap.freezeMode) setFreezeMode(snap.freezeMode);
+        if (snap.skipSceneCuts !== undefined) setSkipSceneCuts(snap.skipSceneCuts);
+        if (snap.backendPref) setBackendPref(snap.backendPref);
+        return loadFromFileRef.current(file);
       })
-      .catch(() => {})
-      .finally(() => setBooting(false));
+      .catch((err) => {
+        if (loadSeqRef.current !== bootSeq) return;
+        dlog("restore.fail", { message: err instanceof Error ? err.message : String(err) });
+        clearSnap();
+        keepMarkersRef.current = null;
+        setMeta(null);
+        setPhase("idle");
+        setStatus("");
+      })
+      .finally(() => {
+        if (loadSeqRef.current === bootSeq) setBooting(false);
+      });
   }, []);
 
   useEffect(() => {
@@ -3801,7 +3849,7 @@ export function DropstitchApp() {
                   variant="ghost"
                   size="icon"
                   onClick={reset}
-                  disabled={busy}
+                  disabled={phase === "repairing" || phase === "exporting"}
                   title="Close clip and return to start"
                   aria-label="Close clip"
                 >
@@ -3874,7 +3922,7 @@ export function DropstitchApp() {
           </div>
         ) : booting && !meta ? (
           <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6">
-            <Restoring status="Starting…" progress={0} name="" />
+            <Restoring status="Starting…" progress={0} name="" onCancel={reset} />
           </div>
         ) : !meta ? (
           <IdleView
@@ -3892,6 +3940,7 @@ export function DropstitchApp() {
               status={liveStatus || "Reloading frames…"}
               progress={progress}
               name={meta.name}
+              onCancel={reset}
             />
           </div>
         ) : uiMode === "auto" ? (
