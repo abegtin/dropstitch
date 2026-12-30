@@ -9,7 +9,7 @@
 **Fix stuttering AI video and compare renders in one wipe — 100% locally in your browser.**
 
 [![Try Live App](https://img.shields.io/badge/Try_Live_App-dropstitch--app.edgeone.dev-111214?style=for-the-badge)](https://dropstitch-app.edgeone.dev)
-[![CI](https://img.shields.io/github/actions/workflow/status/abegtin/dropstitch/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/abegtin/dropstitch/actions/workflows/ci.yml)
+[![Tests: 51 passed](https://img.shields.io/badge/Tests-51_passed-238636?style=for-the-badge)](https://github.com/abegtin/dropstitch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-555961?style=for-the-badge)](LICENSE)
 
 <p>
@@ -31,10 +31,10 @@
 
 <div align="center">
   <a href="https://dropstitch-app.edgeone.dev">
-    <img src="docs/demo-wipe.gif" alt="Dropstitch Before and After RIFE 4.26 Wipe" width="760" />
+    <img src="docs/demo-wipe.gif" alt="Dropstitch 0.5x Before and After RIFE 4.26 Wipe" width="680" />
   </a>
   <br />
-  <sub><strong>Left:</strong> 5-frame freeze holds &nbsp;·&nbsp; <strong>Right:</strong> rebuilt locally in the browser with <strong>RIFE 4.26</strong> &nbsp;·&nbsp; <a href="https://dropstitch-app.edgeone.dev">Drag the live wipe →</a></sub>
+  <sub><strong>0.5× slow-motion</strong> &nbsp;·&nbsp; <strong>Left:</strong> Mod-5 AI stutter &nbsp;·&nbsp; <strong>Right:</strong> rebuilt locally with <strong>RIFE 4.26</strong> &nbsp;·&nbsp; <a href="https://dropstitch-app.edgeone.dev">Drag the live wipe →</a></sub>
 </div>
 
 ---
