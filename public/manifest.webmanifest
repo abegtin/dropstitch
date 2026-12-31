@@ -1,11 +1,11 @@
 {
-  "name": "Dropstitch — Local AI Video Hitch Clinic",
+  "name": "Dropstitch — Fix Stuttering AI Video Locally",
   "short_name": "Dropstitch",
-  "description": "Surgical repair for dropped frames, freezes, and AI cadence pulsation. Runs 100% locally in your browser with WebGPU/WASM RIFE.",
+  "description": "Surgical frame-by-frame repair for freezes, dropped frames, and AI micro-stutters — plus a live A/B wipe reviewer. Runs 100% locally in your browser.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#090a0c",
-  "theme_color": "#090a0c",
+  "background_color": "#101113",
+  "theme_color": "#101113",
   "icons": [
     {
       "src": "/favicon.svg",

@@ -1,11 +1,20 @@
 import { detectBoth, extrasToRuns, median, pairMad, percentile } from "./detect";
-import { buildCadenceCells, detectCadencePulsation, estimateCadenceGain } from "./cadence";
+import {
+  buildCadenceCells,
+  buildSeamCellsForDrops,
+  detectCadencePulsation,
+  estimateCadenceGain,
+} from "./cadence";
 import { buildClipTelemetry } from "./diagnostics";
 import { lumaFromImageData } from "./luma";
 import { buildTimelineSlots } from "./timeline";
 import type {
+  CellNudge,
   ClipDiagnosis,
+  DropRepairStyle,
   FrameQaInfo,
+  FreezeMode,
+  JumpMarker,
   PostRepairQa,
   TaskMode,
   VfrInfo,
@@ -522,6 +531,105 @@ export function buildDiffHeatmapPreview(
 /** Build an amplified pixel-difference heatmap between two same-sized frames for visual QA. */
 export function buildDiffHeatmap(a: ImageData, b: ImageData, gain = 4): ImageData {
   return buildDiffHeatmapPreview(a, b, gain, 0).image;
+}
+
+/**
+ * Compute which output frame keys in `repaired`, `replaced`, and `removed` remain owned by the
+ * active markers after a marker is deleted or bulk-filtered in Studio mode.
+ */
+export function computeActiveOutputKeys(opts: {
+  taskMode: TaskMode;
+  dropStyle: DropRepairStyle;
+  freezeMode: FreezeMode;
+  midCount: number;
+  markers: JumpMarker[];
+  scores: number[];
+  frameCount: number;
+  cutSet?: Set<number>;
+  lumas?: Uint8Array[];
+  lumaWidth?: number;
+  cellNudges?: Map<number, CellNudge>;
+}): {
+  repairedKeys: Set<number>;
+  replacedKeys: Set<number>;
+  removedKeys: Set<number>;
+} {
+  const repairedKeys = new Set<number>();
+  const replacedKeys = new Set<number>();
+  const removedKeys = new Set<number>();
+  const {
+    taskMode,
+    dropStyle,
+    freezeMode,
+    midCount,
+    markers,
+    scores,
+    frameCount,
+    cutSet,
+    lumas,
+    lumaWidth,
+    cellNudges,
+  } = opts;
+
+  if (frameCount < 2 || markers.length === 0) {
+    return { repairedKeys, replacedKeys, removedKeys };
+  }
+
+  if (taskMode === "cadence") {
+    const cells = buildCadenceCells(
+      scores,
+      markers.map((m) => m.afterIndex),
+      frameCount,
+      cutSet,
+      lumas,
+      lumaWidth,
+      cellNudges,
+    );
+    for (const c of cells) {
+      for (const s of c.slots) replacedKeys.add(s.outIndex);
+    }
+    return { repairedKeys, replacedKeys, removedKeys };
+  }
+
+  if (taskMode === "freezes" || taskMode === "both") {
+    const freezeIndices = markers
+      .filter((m) => taskMode === "freezes" || m.kind === "freeze")
+      .map((m) => m.afterIndex);
+    const runs = extrasToRuns(freezeIndices, frameCount, cutSet, scores);
+    for (const r of runs) {
+      for (const x of r.extras) {
+        if (freezeMode === "remove") removedKeys.add(x);
+        else replacedKeys.add(x);
+      }
+    }
+  }
+
+  if (taskMode === "drops" || taskMode === "both") {
+    const dropMarks = markers.filter((m) => m.kind !== "freeze");
+    if (dropStyle === "seam") {
+      const midCounts = new Map<number, number>();
+      for (const m of dropMarks) {
+        midCounts.set(m.afterIndex, Math.max(1, Math.min(4, m.midCountOverride ?? midCount)));
+      }
+      const cells = buildSeamCellsForDrops(
+        scores,
+        dropMarks.map((m) => m.afterIndex),
+        frameCount,
+        cutSet,
+        lumas,
+        lumaWidth,
+        4,
+        midCounts,
+      );
+      for (const c of cells) {
+        for (const s of c.slots) replacedKeys.add(s.outIndex);
+      }
+    } else {
+      for (const m of dropMarks) repairedKeys.add(m.afterIndex);
+    }
+  }
+
+  return { repairedKeys, replacedKeys, removedKeys };
 }
 
 /**

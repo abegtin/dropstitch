@@ -142,7 +142,7 @@ npm run dev              # starts dev server with COOP/COEP headers at http://12
 
 ```bash
 npm run typecheck        # TypeScript strict check
-npm test                 # Run unit & studio test suite (Vitest, 55 tests)
+npm test                 # Run unit & studio test suite (Vitest, 56 tests)
 npm run build            # Static production build -> dist/
 npm run build:edge       # Edge-optimized build (<25 MB/file limit, CDN WASM)
 npm run preview          # Serve dist/ locally with COOP/COEP headers on :8790

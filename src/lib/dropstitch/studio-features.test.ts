@@ -32,7 +32,7 @@ import {
 } from "./prefs";
 import { buildCadenceCells } from "./cadence";
 import { buildClientReviewSteps } from "./client-review-export";
-import { computePostRepairQa } from "./qa";
+import { computeActiveOutputKeys, computePostRepairQa } from "./qa";
 import type { CellNudge, ClipMeta, JumpMarker, PostRepairQa, SceneCut } from "./types";
 
 function makeSolidLuma(val: number, len = 64 * 36): Uint8Array {
@@ -291,6 +291,8 @@ describe("project.ts — .dropstitch.json round-trip & schema validation", () =>
         ensemble: true,
         midCount: 1,
         blackCount: 1,
+        dropStyle: "seam",
+        autoGate: false,
         colorMatch: true,
         blendStrength: 85,
         exportQuality: "master",
@@ -308,6 +310,8 @@ describe("project.ts — .dropstitch.json round-trip & schema validation", () =>
     expect(parsed.markers[0]?.review).toBe("approved");
     expect(parsed.scrub).toEqual({ from: 10, to: 80 });
     expect(parsed.settings.blendStrength).toBe(85);
+    expect(parsed.settings.dropStyle).toBe("seam");
+    expect(parsed.settings.autoGate).toBe(false);
     expect(parsed.cellNudges["18"]).toEqual({ dStart: -1, dEnd: 1 });
     expect(parsed.cellNudges["40"]).toBeUndefined();
   });
@@ -471,5 +475,51 @@ describe("qa.ts — post-repair scoresAfter curve for mixed replace+insert and f
     for (const s of qa!.scoresAfter) {
       expect(s).toBeCloseTo(20, 0);
     }
+  });
+
+  it("prunes replaced, repaired, and removed frame keys when markers are deleted in Studio", () => {
+    const scores = [12, 12, 0.02, 24, 12, 12, 12, 12, 12, 26, 12, 12, 12, 12];
+    const mFreeze: JumpMarker = { afterIndex: 3, score: 0.02, cadenceAligned: false, kind: "freeze" };
+    const mDrop: JumpMarker = { afterIndex: 9, score: 26, cadenceAligned: false, kind: "drop" };
+
+    // Both mode with freeze=fill + drop=seam owns replaced slots for both f3 and seam cell around f9
+    const fullBoth = computeActiveOutputKeys({
+      taskMode: "both",
+      dropStyle: "seam",
+      freezeMode: "fill",
+      midCount: 1,
+      markers: [mFreeze, mDrop],
+      scores,
+      frameCount: scores.length + 1,
+    });
+    expect(fullBoth.replacedKeys.has(3)).toBe(true);
+    expect(fullBoth.replacedKeys.has(9)).toBe(true);
+
+    // Deleting mFreeze drops f3 from replacedKeys while keeping seam slots around f9
+    const afterDeleteFreeze = computeActiveOutputKeys({
+      taskMode: "both",
+      dropStyle: "seam",
+      freezeMode: "fill",
+      midCount: 1,
+      markers: [mDrop],
+      scores,
+      frameCount: scores.length + 1,
+    });
+    expect(afterDeleteFreeze.replacedKeys.has(3)).toBe(false);
+    expect(afterDeleteFreeze.replacedKeys.has(9)).toBe(true);
+
+    // Deleting all markers clears all output sets
+    const empty = computeActiveOutputKeys({
+      taskMode: "both",
+      dropStyle: "seam",
+      freezeMode: "remove",
+      midCount: 1,
+      markers: [],
+      scores,
+      frameCount: scores.length + 1,
+    });
+    expect(empty.repairedKeys.size).toBe(0);
+    expect(empty.replacedKeys.size).toBe(0);
+    expect(empty.removedKeys.size).toBe(0);
   });
 });

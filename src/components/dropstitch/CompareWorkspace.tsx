@@ -179,6 +179,12 @@ export function CompareWorkspace({
   const durationA = metaA?.duration ?? 0;
   const durationB = metaB?.duration ?? 0;
   const duration = Math.max(durationA, durationB, 0.01);
+  const totalFrames = Math.max(1, Math.round(duration * stepFps));
+  const maxFrameIdx = Math.max(0, totalFrames - 1);
+  const lastFrameTime = Math.max(
+    0,
+    Math.min(Math.max(0, duration - 0.001), (maxFrameIdx + 0.05) / stepFps),
+  );
   const activeMode: StageViewMode = hasBoth ? viewMode : "single";
   const offsetSec = offsetFrames / stepFps;
   const curTimeRef = useRef(curTime);
@@ -431,15 +437,22 @@ export function CompareWorkspace({
   const stepFrame = useCallback(
     (delta: number) => {
       setPlaying(false);
-      const curF = Math.round(curTimeRef.current * stepFps);
-      const nextT = Math.max(0, Math.min((curF + delta + 0.05) / stepFps, duration));
+      const curF = Math.min(
+        maxFrameIdx,
+        Math.max(0, Math.floor(curTimeRef.current * stepFps + 0.02)),
+      );
+      const nextF = Math.min(maxFrameIdx, Math.max(0, curF + delta));
+      const nextT = Math.max(
+        0,
+        Math.min((nextF + 0.05) / stepFps, Math.max(0, duration - 0.001)),
+      );
       setCurTime(nextT);
       syncPlayState(false, nextT);
       if (activeMode === "diff") {
         window.setTimeout(() => renderDiffNow(true), 90);
       }
     },
-    [stepFps, duration, syncPlayState, activeMode, renderDiffNow],
+    [maxFrameIdx, stepFps, duration, syncPlayState, activeMode, renderDiffNow],
   );
 
   const captureSnapshot = useCallback(() => {
@@ -606,7 +619,7 @@ export function CompareWorkspace({
         seekBoth(0);
       } else if (e.key === "End") {
         e.preventDefault();
-        seekBoth(duration);
+        seekBoth(lastFrameTime);
       } else if (k === "," || e.key === "ArrowLeft") {
         e.preventDefault();
         stepFrame(e.shiftKey ? -5 : -1);
@@ -617,7 +630,7 @@ export function CompareWorkspace({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [clipA, clipB, hasBoth, playing, activeMode, duration, stepFrame, seekBoth, toggleFullscreen]);
+  }, [clipA, clipB, hasBoth, playing, activeMode, lastFrameTime, stepFrame, seekBoth, toggleFullscreen]);
 
   const sampleLoupeAt = (clientX: number, clientY: number) => {
     if (!loupeOn || playing) return;
@@ -1384,7 +1397,8 @@ export function CompareWorkspace({
               className="flex-1 accent-accent"
             />
             <span className="min-w-[10rem] text-right font-mono text-xs text-fg tabular-nums">
-              f{Math.round(curTime * stepFps)} · {formatSec(curTime)} / {formatSec(duration)}
+              f{Math.min(maxFrameIdx, Math.max(0, Math.floor(curTime * stepFps + 0.02)))} ·{" "}
+              {formatSec(curTime)} / {formatSec(duration)}
             </span>
           </div>
 

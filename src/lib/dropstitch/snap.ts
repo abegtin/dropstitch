@@ -3,6 +3,7 @@ import type {
   CadenceMode,
   ClipMeta,
   ComputeBackendPref,
+  DropRepairStyle,
   FreezeMode,
   JumpMarker,
   Quality,
@@ -29,6 +30,8 @@ export type SessionSnap = {
   scanPreset?: ScanPreset;
   taskMode?: TaskMode;
   freezeMode?: FreezeMode;
+  dropStyle?: DropRepairStyle;
+  autoGate?: boolean;
   skipSceneCuts?: boolean;
   backendPref?: ComputeBackendPref;
 };

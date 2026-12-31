@@ -55,6 +55,7 @@ import {
 } from "@/lib/dropstitch/cadence";
 import { planFreezeFillOrder } from "@/lib/dropstitch/freeze-fill";
 import {
+  computeActiveOutputKeys,
   computePostRepairQa,
   computeSharpnessRatio,
   computeSteadyEta,
@@ -76,7 +77,7 @@ import {
 import { qualityDisplayName } from "@/lib/dropstitch/model-cache";
 import { clearStashedClip, loadStashedClip, stashClip } from "@/lib/dropstitch/clip-stash";
 import { dlog, installCrashHooks, sessionLogText } from "@/lib/dropstitch/debug-log";
-import { clearSnap, readSnap, writeSnap } from "@/lib/dropstitch/snap";
+import { clearSnap, readSnap, writeSnap, type SessionSnap } from "@/lib/dropstitch/snap";
 import {
   formatTimecode,
   nextTimecodeFormat,
@@ -350,6 +351,8 @@ export function DropstitchApp() {
   const takesRef = useRef(takes);
   const sourceARef = useRef(sourceA);
   const sourceBRef = useRef(sourceB);
+  const stageViewRef = useRef(stageView);
+  const singleSideRef = useRef(singleSide);
   const uiModeRef = useRef(uiMode);
 
   playSpeedRef.current = playSpeed;
@@ -360,13 +363,15 @@ export function DropstitchApp() {
   takesRef.current = takes;
   sourceARef.current = sourceA;
   sourceBRef.current = sourceB;
+  stageViewRef.current = stageView;
+  singleSideRef.current = singleSide;
   uiModeRef.current = uiMode;
 
   const cancelRef = useRef(false);
   const loadSeqRef = useRef(0);
   const recoveredRef = useRef(false);
   const loadFromFileRef = useRef<(file: File) => Promise<void>>(async () => {});
-  const keepMarkersRef = useRef<JumpMarker[] | null>(null);
+  const keepSnapRef = useRef<SessionSnap | null>(null);
 
   const pushToast = useCallback((message: string, tone: ToastItem["tone"] = "info") => {
     const id = ++toastIdRef.current;
@@ -547,7 +552,7 @@ export function DropstitchApp() {
     previewCacheRef.current.clear();
     cancelRef.current = true;
     loadSeqRef.current += 1;
-    keepMarkersRef.current = null;
+    keepSnapRef.current = null;
     stopInterpWorker();
     void releaseWakeLock();
     void clearStashedClip().catch(() => {});
@@ -806,11 +811,28 @@ export function DropstitchApp() {
           const diag = diagnoseClip(nextLumas, nextThumbs, usedFps, vfr);
           setDiagnosis(diag);
           dlog("triage", diag);
-          const keep = keepMarkersRef.current;
-          keepMarkersRef.current = null;
-          if (keep?.length) {
-            applyDetect(nextLumas, { thumbs: nextThumbs, preserveOutputs: false });
-            setMarkers(keep);
+          const restored = keepSnapRef.current;
+          keepSnapRef.current = null;
+          if (restored !== null) {
+            const rMode = restored.taskMode ?? diag.recommendedMode;
+            const rDrop = restored.dropStyle ?? dropStyle;
+            const rFreeze = restored.freezeMode ?? freezeMode;
+            setTaskMode(rMode);
+            setMuteAudio(shouldMuteAudioForMode(rMode, rDrop, rFreeze));
+            applyDetect(nextLumas, {
+              t: restored.threshold,
+              c: restored.cadence,
+              p: restored.customPeriod,
+              preset: restored.scanPreset,
+              mode: rMode,
+              skipCuts: restored.skipSceneCuts,
+              thumbs: nextThumbs,
+              preserveOutputs: false,
+            });
+            setMarkers(restored.markers);
+            setSelected(
+              Math.max(0, Math.min(restored.selected, Math.max(0, restored.markers.length - 1))),
+            );
           } else {
             const autoMode = diag.recommendedMode;
             setTaskMode(autoMode);
@@ -1526,6 +1548,8 @@ export function DropstitchApp() {
         ensemble,
         midCount,
         blackCount,
+        dropStyle,
+        autoGate,
         colorMatch,
         blendStrength,
         exportQuality,
@@ -1560,11 +1584,14 @@ export function DropstitchApp() {
         setEnsemble(proj.settings.ensemble);
         setMidCount(proj.settings.midCount);
         setBlackCount(proj.settings.blackCount);
+        setDropStyle(proj.settings.dropStyle ?? "insert");
+        setAutoGate(proj.settings.autoGate ?? true);
         setColorMatch(proj.settings.colorMatch);
         setBlendStrength(proj.settings.blendStrength);
         setExportQuality(proj.settings.exportQuality);
         setFullRes(proj.settings.fullRes);
         setMuteAudio(proj.settings.muteAudio);
+        clearOutputs();
         commitMarkers(proj.markers, 0);
         setScrub(proj.scrub);
         const nudges = new Map<number, CellNudge>();
@@ -1627,17 +1654,72 @@ export function DropstitchApp() {
     );
   };
 
+  const pruneOutputsForMarkers = (nextMarkers: JumpMarker[]) => {
+    const { repairedKeys, replacedKeys, removedKeys } = computeActiveOutputKeys({
+      taskMode,
+      dropStyle,
+      freezeMode,
+      midCount,
+      markers: nextMarkers,
+      scores,
+      frameCount: meta?.frameCount ?? 0,
+      cutSet,
+      lumas,
+      lumaWidth: analysisDims.w,
+      cellNudges,
+    });
+    setRepaired((prev) => {
+      if (!prev.size) return prev;
+      let changed = false;
+      const copy = new Map<number, ImageData[]>();
+      for (const [k, v] of prev) {
+        if (repairedKeys.has(k)) copy.set(k, v);
+        else changed = true;
+      }
+      return changed ? copy : prev;
+    });
+    setReplaced((prev) => {
+      if (!prev.size) return prev;
+      let changed = false;
+      const copy = new Map<number, ImageData>();
+      for (const [k, v] of prev) {
+        if (replacedKeys.has(k)) copy.set(k, v);
+        else changed = true;
+      }
+      return changed ? copy : prev;
+    });
+    setRemoved((prev) => {
+      if (!prev.size) return prev;
+      let changed = false;
+      const copy = new Set<number>();
+      for (const k of prev) {
+        if (removedKeys.has(k)) copy.add(k);
+        else changed = true;
+      }
+      return changed ? copy : prev;
+    });
+    setFrameQa((prev) => {
+      if (!prev.size) return prev;
+      let changed = false;
+      const copy = new Map<number, FrameQaInfo>();
+      for (const [k, v] of prev) {
+        if (repairedKeys.has(k) || replacedKeys.has(k)) copy.set(k, v);
+        else changed = true;
+      }
+      return changed ? copy : prev;
+    });
+    if (!repairedKeys.size && !replacedKeys.size && !removedKeys.size) {
+      setPreviewMid(null);
+      setExportedClean(true);
+    }
+  };
+
   const pickFrame = (afterIndex: number) => {
     const i = markers.findIndex((m) => m.afterIndex === afterIndex);
     if (i >= 0) {
       const next = markers.filter((_, j) => j !== i);
       commitMarkers(next, next.length ? Math.min(i, next.length - 1) : 0);
-      setRepaired((prev) => {
-        if (!prev.has(afterIndex)) return prev;
-        const copy = new Map(prev);
-        copy.delete(afterIndex);
-        return copy;
-      });
+      pruneOutputsForMarkers(next);
     } else {
       const kind: JumpMarker["kind"] =
         taskMode === "freezes" ? "freeze" : taskMode === "cadence" ? "cadence" : "drop";
@@ -1670,17 +1752,9 @@ export function DropstitchApp() {
 
   const removeSelected = () => {
     if (!markers.length) return;
-    const gone = markers[selected];
     const next = markers.filter((_, i) => i !== selected);
     commitMarkers(next, Math.max(0, selected - 1));
-    if (gone) {
-      setRepaired((prev) => {
-        if (!prev.has(gone.afterIndex)) return prev;
-        const copy = new Map(prev);
-        copy.delete(gone.afterIndex);
-        return copy;
-      });
-    }
+    pruneOutputsForMarkers(next);
     setPreviewMid(null);
   };
 
@@ -1724,6 +1798,7 @@ export function DropstitchApp() {
     const b = Math.max(scrub.from, scrub.to);
     const next = markers.filter((m) => m.afterIndex >= a && m.afterIndex <= b);
     commitMarkers(next, 0);
+    pruneOutputsForMarkers(next);
     pushToast(`Kept ${next.length} markers inside f${a}–f${b}`);
   };
 
@@ -1733,12 +1808,14 @@ export function DropstitchApp() {
     const b = Math.max(scrub.from, scrub.to);
     const next = markers.filter((m) => m.afterIndex < a || m.afterIndex > b);
     commitMarkers(next, 0);
+    pruneOutputsForMarkers(next);
     pushToast(`Removed markers inside f${a}–f${b}`);
   };
 
   const bulkKeepCadence = () => {
     const next = markers.filter((m) => m.cadenceAligned);
     commitMarkers(next, 0);
+    pruneOutputsForMarkers(next);
     pushToast(`Kept ${next.length} cadence-aligned markers`);
   };
 
@@ -2959,13 +3036,31 @@ export function DropstitchApp() {
       cache.set(idx, img);
     };
 
+    const isRemovedInSource = (sourceId: string, idx: number): boolean => {
+      if (sourceId === "original") return false;
+      if (sourceId === "current") return removedRef.current.has(idx);
+      const take = takesRef.current.find((t) => t.id === sourceId);
+      return Boolean(take?.removed.has(idx));
+    };
+
     const presentFrame = async (i: number, origFrame: ImageData, clock: { next: number }) => {
-      if (sourceBRef.current === "current" && removedRef.current.has(i) && singleSide === "b") {
-        return;
+      if (stageViewRef.current === "single") {
+        const activeSrc =
+          singleSideRef.current === "b" ? sourceBRef.current : sourceARef.current;
+        if (isRemovedInSource(activeSrc, i)) return;
       }
       setPlayhead(i);
-      const frameA = resolveFrameForSource(sourceARef.current, i, origFrame);
-      const frameB = resolveFrameForSource(sourceBRef.current, i, origFrame);
+      const nextKeptFor = (sourceId: string): ImageData => {
+        if (!isRemovedInSource(sourceId, i)) return origFrame;
+        for (let ni = i + 1; ni <= b; ni++) {
+          if (!isRemovedInSource(sourceId, ni)) {
+            return previewCacheRef.current.get(ni) ?? origFrame;
+          }
+        }
+        return origFrame;
+      };
+      const frameA = resolveFrameForSource(sourceARef.current, i, nextKeptFor(sourceARef.current));
+      const frameB = resolveFrameForSource(sourceBRef.current, i, nextKeptFor(sourceBRef.current));
       stageRef.current?.paintPair(frameA, frameB);
 
       const frameMs = 1000 / Math.max(1, fps * playSpeedRef.current);
@@ -3074,13 +3169,13 @@ export function DropstitchApp() {
           // Stale sessionStorage snap (e.g., cleared/evicted IDB or closed in another tab):
           // recover cleanly to Start screen instead of hanging on "Reloading frames…"
           clearSnap();
-          keepMarkersRef.current = null;
+          keepSnapRef.current = null;
           setMeta(null);
           setPhase("idle");
           setStatus("");
           return;
         }
-        keepMarkersRef.current = snap.markers;
+        keepSnapRef.current = snap;
         setMeta(snap.meta);
         setMarkers(snap.markers);
         setSelected(snap.selected);
@@ -3098,6 +3193,8 @@ export function DropstitchApp() {
         if (snap.scanPreset) setScanPreset(snap.scanPreset);
         if (snap.taskMode) setTaskMode(snap.taskMode);
         if (snap.freezeMode) setFreezeMode(snap.freezeMode);
+        if (snap.dropStyle) setDropStyle(snap.dropStyle);
+        if (snap.autoGate !== undefined) setAutoGate(snap.autoGate);
         if (snap.skipSceneCuts !== undefined) setSkipSceneCuts(snap.skipSceneCuts);
         if (snap.backendPref) setBackendPref(snap.backendPref);
         return loadFromFileRef.current(file);
@@ -3106,7 +3203,7 @@ export function DropstitchApp() {
         if (loadSeqRef.current !== bootSeq) return;
         dlog("restore.fail", { message: err instanceof Error ? err.message : String(err) });
         clearSnap();
-        keepMarkersRef.current = null;
+        keepSnapRef.current = null;
         setMeta(null);
         setPhase("idle");
         setStatus("");
@@ -3136,6 +3233,8 @@ export function DropstitchApp() {
       scanPreset,
       taskMode,
       freezeMode,
+      dropStyle,
+      autoGate,
       skipSceneCuts,
       backendPref,
     });
@@ -3157,6 +3256,8 @@ export function DropstitchApp() {
     scanPreset,
     taskMode,
     freezeMode,
+    dropStyle,
+    autoGate,
     skipSceneCuts,
     backendPref,
   ]);

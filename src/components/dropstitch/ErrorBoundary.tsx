@@ -21,8 +21,8 @@ export class ErrorBoundary extends Component<
     if (!this.state.error) return this.props.children;
     return (
       <div className="mx-auto max-w-lg px-6 py-16 text-fg">
-        <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted">Crash</p>
-        <h1 className="mt-3 text-2xl font-medium tracking-tight">Processing blew up this tab</h1>
+        <p className="text-xs font-medium text-danger">Renderer error</p>
+        <h1 className="mt-2.5 text-2xl font-semibold tracking-tight">Processing blew up this tab</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted">
           Usually a long / high-res clip ran the browser out of memory. Start over with a shorter
           cut or lower inference resolution.

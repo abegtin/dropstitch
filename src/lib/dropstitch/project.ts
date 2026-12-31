@@ -5,6 +5,7 @@ import type {
   CellNudge,
   ClipMeta,
   ComputeBackendPref,
+  DropRepairStyle,
   ExportQuality,
   FreezeMode,
   JumpMarker,
@@ -40,6 +41,8 @@ export interface DropstitchProjectFile {
     ensemble: boolean;
     midCount: number;
     blackCount: number;
+    dropStyle?: DropRepairStyle;
+    autoGate?: boolean;
     colorMatch: boolean;
     blendStrength: BlendStrength;
     exportQuality: ExportQuality;
@@ -124,6 +127,8 @@ export function parseProject(text: string): DropstitchProjectFile {
     settings: {
       ...obj.settings,
       quality: normalizeQuality(obj.settings.quality),
+      dropStyle: obj.settings.dropStyle === "seam" ? "seam" : "insert",
+      autoGate: typeof obj.settings.autoGate === "boolean" ? obj.settings.autoGate : true,
       blendStrength:
         obj.settings.blendStrength === 85 || obj.settings.blendStrength === 70
           ? obj.settings.blendStrength
