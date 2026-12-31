@@ -31,6 +31,8 @@ import {
   savePrefs,
 } from "./prefs";
 import { buildCadenceCells } from "./cadence";
+import { buildClientReviewSteps } from "./client-review-export";
+import { computePostRepairQa } from "./qa";
 import type { CellNudge, ClipMeta, JumpMarker, PostRepairQa, SceneCut } from "./types";
 
 function makeSolidLuma(val: number, len = 64 * 36): Uint8Array {
@@ -392,5 +394,82 @@ describe("cadence.ts — manual per-cell anchor nudging", () => {
       nudges,
     );
     expect(guarded[0]!.end).toBe(origEnd);
+  });
+});
+
+describe("client-review-export.ts — Before / After synchronization across insert, replace & remove", () => {
+  it("emits inserted midframes in After while holding Before on the pre-jump anchor and re-syncing cleanly", () => {
+    const repaired = new Map<number, { length: number }>([
+      [1, { length: 1 }],
+      [3, { length: 2 }],
+    ]);
+    const steps = buildClientReviewSteps(0, 4, repaired, new Set(), new Set());
+    expect(steps).toEqual([
+      { beforeIndex: 0, after: { kind: "orig", index: 0 }, labelFrame: 0 },
+      { beforeIndex: 1, after: { kind: "orig", index: 1 }, labelFrame: 1 },
+      { beforeIndex: 1, after: { kind: "ins", afterIndex: 1, midIndex: 0 }, labelFrame: 1 },
+      { beforeIndex: 2, after: { kind: "orig", index: 2 }, labelFrame: 2 },
+      { beforeIndex: 3, after: { kind: "orig", index: 3 }, labelFrame: 3 },
+      { beforeIndex: 3, after: { kind: "ins", afterIndex: 3, midIndex: 0 }, labelFrame: 3 },
+      { beforeIndex: 3, after: { kind: "ins", afterIndex: 3, midIndex: 1 }, labelFrame: 3 },
+      { beforeIndex: 4, after: { kind: "orig", index: 4 }, labelFrame: 4 },
+    ]);
+  });
+
+  it("handles replaced frames (seam / cadence / freeze fill) and removed freeze duplicates", () => {
+    const replacedSteps = buildClientReviewSteps(0, 2, new Map(), new Set([1]), new Set());
+    expect(replacedSteps[1]).toEqual({
+      beforeIndex: 1,
+      after: { kind: "rep", index: 1 },
+      labelFrame: 1,
+    });
+
+    const removedSteps = buildClientReviewSteps(0, 3, new Map(), new Set(), new Set([1]));
+    expect(removedSteps).toEqual([
+      { beforeIndex: 0, after: { kind: "orig", index: 0 }, labelFrame: 0 },
+      { beforeIndex: 1, after: { kind: "orig", index: 2 }, labelFrame: 1 },
+      { beforeIndex: 2, after: { kind: "orig", index: 3 }, labelFrame: 2 },
+      { beforeIndex: 3, after: { kind: "orig", index: 3 }, labelFrame: 3 },
+    ]);
+  });
+});
+
+describe("qa.ts — post-repair scoresAfter curve for mixed replace+insert and freeze-remove", () => {
+  it("updates scoresAfter for both filled freezes (replaced) and inserted midframes (repaired)", () => {
+    // 5 frames of 8x8 luma: [0, 20, 20(freeze), 60, 100(skip)]
+    const lumas = [0, 20, 20, 60, 100].map((v) => makeSolidLuma(v, 8 * 8));
+    const origScores = [20, 0, 40, 40];
+    const replaced = new Map<number, ImageData>([
+      [2, makePatternImageData(8, 8, () => [40, 40, 40])],
+    ]);
+    const repaired = new Map<number, ImageData[]>([
+      [3, [makePatternImageData(8, 8, () => [80, 80, 80])]],
+    ]);
+    const qa = computePostRepairQa(lumas, origScores, repaired, replaced, new Set(), 8, 8, new Map());
+    expect(qa).not.toBeNull();
+    // Every step in [0 -> 20 -> 40 -> 60 -> 80 -> 100] is now ~20!
+    for (const s of qa!.scoresAfter) {
+      expect(s).toBeCloseTo(20, 0);
+    }
+  });
+
+  it("bridges removed duplicate freeze notches cleanly in scoresAfter", () => {
+    // Inserted duplicate at index 2: [0, 20, 20(dup), 40, 60]
+    const lumas = [0, 20, 20, 40, 60].map((v) => makeSolidLuma(v, 8 * 8));
+    const origScores = [20, 0, 20, 20];
+    const qa = computePostRepairQa(
+      lumas,
+      origScores,
+      new Map(),
+      new Map(),
+      new Set([2]),
+      8,
+      8,
+      new Map(),
+    );
+    expect(qa).not.toBeNull();
+    for (const s of qa!.scoresAfter) {
+      expect(s).toBeCloseTo(20, 0);
+    }
   });
 });

@@ -251,24 +251,50 @@ export function computePostRepairQa(
     fullAfterScores.push(pairMad(timelineLumas[i]!, timelineLumas[i + 1]!));
   }
 
-  const scoresAfter: number[] = new Array(origScores.length);
-  if (repaired.size === 0 && removed.size === 0) {
-    for (let i = 0; i < origScores.length; i++) {
-      scoresAfter[i] = fullAfterScores[i] ?? origScores[i]!;
+  const effLuma = (idx: number) => repLumas.get(idx) ?? origLumas[idx]!;
+  const prevKeptIndex = (from: number): number | null => {
+    for (let k = from; k >= 0; k--) {
+      if (!removed.has(k)) return k;
     }
-  } else {
-    for (let i = 0; i < origScores.length; i++) {
-      const ins = insLumas.get(i);
-      if (ins && ins.length) {
-        const seq = [origLumas[i]!, ...ins, origLumas[i + 1]!];
-        let maxSub = 0;
-        for (let k = 0; k < seq.length - 1; k++) {
-          const d = pairMad(seq[k]!, seq[k + 1]!);
-          if (d > maxSub) maxSub = d;
-        }
-        scoresAfter[i] = maxSub;
+    return null;
+  };
+  const nextKeptIndex = (from: number): number | null => {
+    for (let k = from; k < origLumas.length; k++) {
+      if (!removed.has(k)) return k;
+    }
+    return null;
+  };
+  const pairMaxWithInserts = (aIdx: number, bIdx: number): number => {
+    const a = effLuma(aIdx);
+    const b = effLuma(bIdx);
+    const ins = insLumas.get(aIdx);
+    if (!ins || !ins.length) return pairMad(a, b);
+    const seq = [a, ...ins, b];
+    let maxSub = 0;
+    for (let k = 0; k < seq.length - 1; k++) {
+      const d = pairMad(seq[k]!, seq[k + 1]!);
+      if (d > maxSub) maxSub = d;
+    }
+    return maxSub;
+  };
+
+  const scoresAfter: number[] = new Array(origScores.length);
+  const fallbackMed = fullAfterScores.length ? median(fullAfterScores) : 0;
+  for (let i = 0; i < origScores.length; i++) {
+    if (!removed.has(i) && !removed.has(i + 1)) {
+      const hasIns = Boolean(insLumas.get(i)?.length);
+      if (hasIns || repLumas.has(i) || repLumas.has(i + 1)) {
+        scoresAfter[i] = pairMaxWithInserts(i, i + 1);
       } else {
         scoresAfter[i] = origScores[i]!;
+      }
+    } else {
+      const pk = prevKeptIndex(i);
+      const nk = nextKeptIndex(i + 1);
+      if (pk != null && nk != null) {
+        scoresAfter[i] = pairMaxWithInserts(pk, nk);
+      } else {
+        scoresAfter[i] = fallbackMed;
       }
     }
   }

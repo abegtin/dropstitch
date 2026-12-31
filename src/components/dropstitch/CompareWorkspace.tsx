@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useEffect,
   useRef,
@@ -760,9 +761,9 @@ export function CompareWorkspace({
             },
           ] as const
         ).map((item, idx) => (
-          <>
+          <Fragment key={item.slot}>
             {idx === 1 ? (
-              <div key="swap-mid" className="flex items-center justify-center">
+              <div className="flex items-center justify-center">
                 <Button
                   type="button"
                   variant="secondary"
@@ -843,7 +844,7 @@ export function CompareWorkspace({
                 ) : null}
               </div>
             </div>
-          </>
+          </Fragment>
         ))}
       </div>
       ) : null}

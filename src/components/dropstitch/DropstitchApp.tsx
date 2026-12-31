@@ -98,7 +98,10 @@ import {
   buildQaMarkdown,
 } from "@/lib/dropstitch/nle-export";
 import { parseProject, serializeProject } from "@/lib/dropstitch/project";
-import { drawClientReviewFrame } from "@/lib/dropstitch/client-review-export";
+import {
+  buildClientReviewSteps,
+  drawClientReviewFrame,
+} from "@/lib/dropstitch/client-review-export";
 import type {
   ActiveBackend,
   BlendStrength,
@@ -186,6 +189,18 @@ function paint(canvas: HTMLCanvasElement | null, img: ImageData | null) {
 const MAX_RAM_PREVIEW_CACHE = 360;
 const MAX_SAVED_TAKES = 4;
 const MAX_UNDO_HISTORY = 50;
+
+function shouldMuteAudioForMode(
+  mode: TaskMode,
+  dStyle: DropRepairStyle,
+  fMode: FreezeMode,
+): boolean {
+  return (
+    (mode === "drops" && dStyle === "insert") ||
+    (mode === "freezes" && fMode === "remove") ||
+    (mode === "both" && (dStyle === "insert" || fMode === "remove"))
+  );
+}
 
 export function DropstitchApp() {
   const initialPrefs = useMemo(() => loadPrefs(), []);
@@ -799,9 +814,7 @@ export function DropstitchApp() {
           } else {
             const autoMode = diag.recommendedMode;
             setTaskMode(autoMode);
-            setMuteAudio(
-              autoMode === "drops" || (autoMode === "freezes" && freezeMode === "remove"),
-            );
+            setMuteAudio(shouldMuteAudioForMode(autoMode, dropStyle, freezeMode));
             applyDetect(nextLumas, { mode: autoMode, thumbs: nextThumbs, preserveOutputs: false });
           }
           setPhase("ready");
@@ -894,7 +907,7 @@ export function DropstitchApp() {
         }
       }
     },
-    [applyDetect, freezeMode],
+    [applyDetect, dropStyle, freezeMode],
   );
 
   loadFromFileRef.current = loadFromFile;
@@ -1337,13 +1350,19 @@ export function DropstitchApp() {
   };
 
   const autoPreset: AutoQualityPreset =
-    quality === "rife" && !nativeRes
+    quality === "rife" && !nativeRes && !ensemble
       ? "fast"
-      : quality === "amt"
+      : quality === "amt" && nativeRes && ensemble
         ? "organic"
-        : "best";
+        : quality === "rife426" && nativeRes && !ensemble
+          ? "best"
+          : "custom";
 
-  const applyAutoPreset = (preset: AutoQualityPreset) => {
+  const customAutoQualityLabel = `${qualityDisplayName(quality)}${!nativeRes ? " · 480p" : ""}${
+    rifeKind(quality) && ensemble ? " · Ensemble" : ""
+  }`;
+
+  const applyAutoPreset = (preset: Exclude<AutoQualityPreset, "custom">) => {
     if (preset === "fast") {
       setQuality("rife");
       setNativeRes(false);
@@ -2714,7 +2733,14 @@ export function DropstitchApp() {
       const hi = activeRange
         ? Math.min(meta.frameCount - 1, Math.max(activeRange.from, activeRange.to))
         : meta.frameCount - 1;
-      const count = Math.max(1, hi - lo + 1);
+      const steps = buildClientReviewSteps(
+        lo,
+        hi,
+        repaired,
+        new Set(replaced.keys()),
+        removed,
+      );
+      const count = Math.max(1, steps.length);
       const rep = Math.max(1, Math.round(1 / effectiveSpeed));
       const totalOut = count * rep;
       const exportFps = (uiMode === "studio" ? conformFps : null) ?? meta.fps;
@@ -2722,11 +2748,31 @@ export function DropstitchApp() {
       const scratchA = document.createElement("canvas");
       const scratchB = document.createElement("canvas");
 
+      let lastOrigIdx = -1;
+      let lastOrigImg: ImageData | null = null;
+      const getOrigCached = async (idx: number): Promise<ImageData> => {
+        if (idx === lastOrigIdx && lastOrigImg) return lastOrigImg;
+        const img = await getSourceOrig(idx, outW);
+        lastOrigIdx = idx;
+        lastOrigImg = img;
+        return img;
+      };
+
       const feed: FrameFeeder = async (emit) => {
         let outIdx = 0;
-        for (let idx = lo; idx <= hi; idx++) {
-          const orig = await getSourceOrig(idx, outW);
-          const repImg = replaced.get(idx) ?? orig;
+        for (const step of steps) {
+          const orig = await getOrigCached(step.beforeIndex);
+          let repImg: ImageData;
+          if (step.after.kind === "rep") {
+            repImg = replaced.get(step.after.index) ?? (await getOrigCached(step.after.index));
+          } else if (step.after.kind === "ins") {
+            repImg = repaired.get(step.after.afterIndex)?.[step.after.midIndex] ?? orig;
+          } else {
+            repImg =
+              step.after.index === step.beforeIndex
+                ? orig
+                : await getOrigCached(step.after.index);
+          }
           for (let r = 0; r < rep; r++) {
             const frac = outIdx / Math.max(1, totalOut - 1);
             outIdx++;
@@ -2741,7 +2787,7 @@ export function DropstitchApp() {
                 frac,
                 outW,
                 outH,
-                idx,
+                step.labelFrame,
                 exportFps,
                 effectiveSpeed,
                 true,
@@ -3483,11 +3529,7 @@ export function DropstitchApp() {
 
   const applyModeSwitch = (next: TaskMode) => {
     setTaskMode(next);
-    setMuteAudio(
-      (next === "drops" && dropStyle === "insert") ||
-        (next === "freezes" && freezeMode === "remove") ||
-        (next === "both" && (dropStyle === "insert" || freezeMode === "remove")),
-    );
+    setMuteAudio(shouldMuteAudioForMode(next, dropStyle, freezeMode));
     if (lumas.length >= 3) applyDetect(lumas, { mode: next });
   };
 
@@ -4053,14 +4095,13 @@ export function DropstitchApp() {
               backendPref={backendPref}
               lastBackend={lastBackend}
               autoPreset={autoPreset}
+              customQualityLabel={customAutoQualityLabel}
               onAutoPreset={applyAutoPreset}
               quality={quality}
               dropStyle={dropStyle}
               onDropStyle={(s) => {
                 setDropStyle(s);
-                setMuteAudio(
-                  s === "insert" || (taskMode === "both" && freezeMode === "remove"),
-                );
+                setMuteAudio(shouldMuteAudioForMode(taskMode, s, freezeMode));
                 clearOutputs();
               }}
               hasOutput={hasOutput}
@@ -4450,7 +4491,7 @@ export function DropstitchApp() {
                   freezeMode={freezeMode}
                   onFreezeMode={(m) => {
                     setFreezeMode(m);
-                    setMuteAudio(m === "remove");
+                    setMuteAudio(shouldMuteAudioForMode(taskMode, dropStyle, m));
                     clearOutputs();
                   }}
                   repairMode={repairMode}
@@ -4461,9 +4502,7 @@ export function DropstitchApp() {
                   dropStyle={dropStyle}
                   onDropStyle={(s) => {
                     setDropStyle(s);
-                    setMuteAudio(
-                      s === "insert" || (taskMode === "both" && freezeMode === "remove"),
-                    );
+                    setMuteAudio(shouldMuteAudioForMode(taskMode, s, freezeMode));
                     clearOutputs();
                   }}
                   autoGate={autoGate}

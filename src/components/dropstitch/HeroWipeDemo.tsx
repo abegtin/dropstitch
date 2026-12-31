@@ -133,15 +133,22 @@ export function HeroWipeDemo() {
     let cancelled = false;
     lastUiFrameRef.current = -1;
 
+    const seekToShowcasePause = () => {
+      v.pause();
+      v.currentTime = (CLIP_BY_ID[mode].pauseFrame + 0.5) / HERO_FPS;
+    };
+
     const onLoadedData = () => {
       if (cancelled) return;
       if (playingRef.current && visibleRef.current && !document.hidden) {
         void v.play().catch(() => {
-          if (!cancelled) setPlaying(false);
+          if (!cancelled) {
+            setPlaying(false);
+            seekToShowcasePause();
+          }
         });
-      } else {
-        v.pause();
-        v.currentTime = (CLIP_BY_ID[mode].pauseFrame + 0.5) / HERO_FPS;
+      } else if (!playingRef.current) {
+        seekToShowcasePause();
       }
       paintCurrentFrame();
     };

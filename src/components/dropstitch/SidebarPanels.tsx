@@ -585,9 +585,9 @@ export function SidebarPanels(p: SidebarProps) {
                     ] as const
                   ).map(([id, label, tip]) => {
                     const active =
-                      (id === "draft" && !p.nativeRes && !p.ensemble) ||
-                      (id === "balanced" && p.nativeRes && !p.ensemble) ||
-                      (id === "master" && p.nativeRes && p.ensemble);
+                      (id === "draft" && p.quality === "rife" && !p.nativeRes && !p.ensemble) ||
+                      (id === "balanced" && p.quality === "rife426" && p.nativeRes && !p.ensemble) ||
+                      (id === "master" && p.quality === "rife426" && p.nativeRes && p.ensemble);
                     return (
                       <button
                         key={id}

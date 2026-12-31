@@ -30,7 +30,7 @@ import type {
   TaskMode,
 } from "@/lib/dropstitch/types";
 
-export type AutoQualityPreset = "best" | "fast" | "organic";
+export type AutoQualityPreset = "best" | "fast" | "organic" | "custom";
 
 export interface AutoRepairPanelProps {
   meta: ClipMeta;
@@ -49,7 +49,8 @@ export interface AutoRepairPanelProps {
   backendPref: ComputeBackendPref;
   lastBackend: { backend: ActiveBackend; ms: number } | null;
   autoPreset: AutoQualityPreset;
-  onAutoPreset: (preset: AutoQualityPreset) => void;
+  customQualityLabel?: string;
+  onAutoPreset: (preset: Exclude<AutoQualityPreset, "custom">) => void;
   quality: Quality;
   dropStyle: DropRepairStyle;
   onDropStyle: (style: DropRepairStyle) => void;
@@ -221,7 +222,12 @@ export function AutoRepairPanel(p: AutoRepairPanelProps) {
             <div className="h-px bg-border" />
 
             <div>
-              <p className="mb-2 text-xs font-medium text-subtle">Quality</p>
+              <div className="mb-2 flex items-center justify-between gap-2 text-xs">
+                <p className="font-medium text-subtle">Quality</p>
+                {p.autoPreset === "custom" && p.customQualityLabel ? (
+                  <span className="font-medium text-fg">Studio: {p.customQualityLabel}</span>
+                ) : null}
+              </div>
               <div className="space-y-1.5" role="radiogroup" aria-label="Quality profile">
                 {(
                   [

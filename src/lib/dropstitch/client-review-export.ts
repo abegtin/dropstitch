@@ -1,6 +1,94 @@
 import { smpteTimecode } from "./format";
 import type { ClientReviewLayout, ReviewSpeed } from "./types";
 
+export type ClientReviewAfterSource =
+  | { kind: "orig"; index: number }
+  | { kind: "rep"; index: number }
+  | { kind: "ins"; afterIndex: number; midIndex: number };
+
+export interface ClientReviewStep {
+  beforeIndex: number;
+  after: ClientReviewAfterSource;
+  labelFrame: number;
+}
+
+/**
+ * Build frame-synchronized Before / After pairs across [lo..hi] for client review MP4s:
+ * - Replaced frames (Cadence / Seam / Freeze Fill): 1:1 orig[i] vs replaced[i]
+ * - Inserted midframes (Drops Insert): Before holds orig[i] across the gap while After steps through midframes,
+ *   staying 100% locked across the wipe seam before and after every skip
+ * - Removed duplicates (Freeze Remove): Before plays all original frames (showing the stuck hold) while After
+ *   advances across non-removed frames and holds the final frame at the tail
+ */
+export function buildClientReviewSteps(
+  lo: number,
+  hi: number,
+  repaired: ReadonlyMap<number, { length: number }>,
+  replacedKeys: ReadonlySet<number>,
+  removed: ReadonlySet<number>,
+): ClientReviewStep[] {
+  if (hi < lo) return [];
+
+  if (removed.size === 0) {
+    const steps: ClientReviewStep[] = [];
+    for (let i = lo; i <= hi; i++) {
+      steps.push({
+        beforeIndex: i,
+        after: replacedKeys.has(i) ? { kind: "rep", index: i } : { kind: "orig", index: i },
+        labelFrame: i,
+      });
+      const extra = repaired.get(i);
+      if (extra && extra.length > 0) {
+        for (let k = 0; k < extra.length; k++) {
+          steps.push({
+            beforeIndex: i,
+            after: { kind: "ins", afterIndex: i, midIndex: k },
+            labelFrame: i,
+          });
+        }
+      }
+    }
+    return steps;
+  }
+
+  const beforeFrames: number[] = [];
+  const afterSources: ClientReviewAfterSource[] = [];
+  for (let i = lo; i <= hi; i++) {
+    beforeFrames.push(i);
+    if (!removed.has(i)) {
+      afterSources.push(
+        replacedKeys.has(i) ? { kind: "rep", index: i } : { kind: "orig", index: i },
+      );
+    }
+    const extra = repaired.get(i);
+    if (extra && extra.length > 0) {
+      for (let k = 0; k < extra.length; k++) {
+        beforeFrames.push(i);
+        if (!removed.has(i)) {
+          afterSources.push({ kind: "ins", afterIndex: i, midIndex: k });
+        }
+      }
+    }
+  }
+
+  if (afterSources.length === 0) {
+    afterSources.push({ kind: "orig", index: lo });
+  }
+
+  const total = Math.max(beforeFrames.length, afterSources.length);
+  const steps: ClientReviewStep[] = [];
+  for (let s = 0; s < total; s++) {
+    const bIdx = beforeFrames[Math.min(s, beforeFrames.length - 1)]!;
+    const aSrc = afterSources[Math.min(s, afterSources.length - 1)]!;
+    steps.push({
+      beforeIndex: bIdx,
+      after: aSrc,
+      labelFrame: bIdx,
+    });
+  }
+  return steps;
+}
+
 function putScratch(scratch: HTMLCanvasElement, img: ImageData) {
   if (scratch.width !== img.width || scratch.height !== img.height) {
     scratch.width = img.width;
