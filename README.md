@@ -42,15 +42,15 @@
 
 ## Why Dropstitch?
 
-Standard FPS boosters and NLE retiming tools interpolate **every frame across the entire clip** — which solves a different problem (changing frame rate or slow-motion) and often hurts stuttering AI shots:
+Standard FPS boosters and NLE retiming tools apply interpolation **across the entire clip** - which solves a different problem (changing frame rate or slow-motion) and often hurts stuttering AI shots:
 
-| | FPS boosters (`24 → 60 fps`) | Topaz Video AI / NLE Optical Flow | **Dropstitch (surgical repair)** |
+| | FPS boosters (`24 → 60 fps`) | Topaz / NLE & CapCut Optical Flow | **Dropstitch (surgical repair)** |
 | :--- | :--- | :--- | :--- |
-| **Clean frames** | Re-synthesizes 100% of the shot (soap-opera motion, texture boiling) | Full re-encode / global optical-flow artifacts unless manually cut | **Untouched 1:1** — rebuilds only the broken frames |
-| **Dropped frames** | Splits every gap in half — a `2×` skip still accelerates `2×` | Topaz *Replace Duplicates* skips drops; NLEs require manual cutting per skip | **Auto-detects single & multi-frame drops** and rebuilds the gap |
-| **Freezes & mod-5 AI stutter** | Turns a 4f freeze into an 8f freeze | No automatic mod-4/5 cadence smoothing | **Detects & smooths exact holds and mod-4/5 pulsation**, keeping native 24/25/30 fps |
-| **Hard scene cuts** | Morphs across cuts unless split manually | Manual cut detection / slicing | **Auto-protected** (histogram + NCC cut guard) |
-| **Workflow & cost** | Desktop install + full re-render | Paid desktop license (`$299+` / subscription) | **Free, open-source, 100% local in your browser** + built-in A/B Wipe & Resolve/EDL markers |
+| **Clean frames** | Interpolates across the whole clip (soap-opera look, texture wobble) | Global pass unless you manually slice around each glitch | **Zero AI pass on clean frames** - rebuilds only the broken transitions |
+| **Dropped frames** | Splits every gap evenly - a `2×` skip still jumps `2×` faster | Topaz skips drops; NLEs need manual frame-by-frame patching | **Auto-detects skips** and rebuilds only the missing motion |
+| **Freezes & AI stutter** | Stretches freezes unless deduped; misses rhythmic AI stutter | Replaces exact duplicates, but misses noisy holds & mod-4/5 stutter | **Fixes stuck holds & mod-4/5 AI pulsation** in place |
+| **Frame rate & audio** | Forces `48/60 fps` - breaks native `24p` feel | Inserting frames shifts edit timing & audio sync | **Keeps native 24/25/30 fps** with duration- & audio-locked modes |
+| **Cost & privacy** | Cloud upload & credits (or desktop app) for a full-clip render | Paid subscription / Pro paywall, or manual timeline slicing | **Free, open-source, 100% local in browser** (no sign-up, zero uploads) |
 
 ---
 
